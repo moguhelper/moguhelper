@@ -13,9 +13,7 @@ final class NavModel: ObservableObject {
     @Published private(set) var hint: NavHint?
     /// 正在拖动导航条
     @Published var moving = false
-    // 采集向导：开着时箭头带路去采下一个门，任务导航先让开
-    weak var collect: MapCollectModel? { didSet { collect?.onChange = { [weak self] in self?.updateGuide() }; onEnter = { [weak self] a, b in self?.collect?.entered(from: a, to: b) } } }
-    /// 没有地图资料时：小地图标题读到的几行（室内图收起的一行标题要靠它认）
+    /// 小地图标题读到的几行（交给走图记录认图；室内图收起的一行标题要靠它认）
     var onTitle: (([String]) -> Void)?
     /// 追踪框里某个目标涨了几个
     var onGain: ((String, Int) -> Void)?
@@ -36,32 +34,20 @@ final class NavModel: ObservableObject {
     }
     /// 任务追踪里东西的数量（双复核用）
     var onCounts: (([(String, Int)]) -> Void)?
-    @Published private(set) var guide: GuideStep?
-    @Published private(set) var guideGoal: Int?
-    @Published var guideOn = UserDefaults.standard.bool(forKey: "guideOn") && !NavDB.shared.maps.isEmpty { didSet { if guideOn != oldValue { UserDefaults.standard.set(guideOn, forKey: "guideOn"); if !guideOn { guideGoal = nil }; updateGuide(); updateHint(); onQuestChange?() } } }
     var playerName: () -> String = { "" }
     var myLevel: () -> Int? = { nil }
     /// 还差等级：要几级才能交 / 才能接（够了、不知道自己几级就是 nil）
     var lackLevel: Int? {
         guard let t = target, let me = myLevel() else { return nil }
-        let need = t.accepted == true ? t.level : t.notStarted ? t.questId.flatMap { NavDB.shared.quest($0)?.slevel } : nil
+        let need = t.accepted == true ? t.level : nil
         return need.flatMap { me < $0 ? $0 : nil }
     }
     /// 现在只差等级：别指着去找 NPC
     var waitLevel: Int? { goal == .start || goal == .end ? lackLevel : nil }
     var client: OCRClient?
-    private var nameTry = Date.distantPast, nameOCR = Date.distantPast
-    private var tag: TagShape?, tagTwice: TagShape?, tagName = ""
-    private var seenMini = true, mapSeen = Date.distantPast
-    /// 换图了：从哪张来（刚离开的才有）、到哪张
-    var onEnter: ((Int?, Int) -> Void)?
-    /// 挑这一步时知不知道自己在哪；不知道时挑的不算数，认出位置后重挑最近的
-    private var guideHadPos = false
-    func startGuide(to id: Int) { guideGoal = id; guideOn = true; updateGuide() }
-    func skipGuideMap(_ id: Int) { if guideGoal == id { guideGoal = nil }; collect?.skip(map: id) }
-    /// 在导航：有任务，或开着采集向导
+    private var seenMini = true
     /// 组队任务的这一关；试过的组合
-    var stage: StageGuide? { mapStale ? nil : mapId.flatMap { NavDB.shared.maps[$0] }.flatMap { QuestTips.guide(map: $0.name) } }
+    var stage: StageGuide? { walkHere?().flatMap { QuestTips.guide(map: $0) } }
     @Published var tried: Set<String> = []
     private var idleAt = Date.distantPast
     /// NPC 让选的几项（带答案、✗），说完就清空
@@ -83,12 +69,12 @@ final class NavModel: ObservableObject {
     private var walkPicked: String?
     func autoWalk() {
         guard let t = target, walkPicked != QuestOpen.key(t) else { return }
-        // 没看到进度（只要说话的任务）当作齐了
-        let done = progress.values.allSatisfy { $0.count == 2 && $0[0] >= $0[1] }
+        // 只有确定齐了才算齐（没看到进度是“不知道”，不是齐了）
+        let done = readyTri == .yes
         // 知道找谁接、找谁交的：按点中的这一步；点的那样没去过就不带，别带到别处
         let g = endNpc != nil || fromNpc != nil ? walkFor(goal) : WalkNav.auto(walkGoals, accepted: t.accepted == true, ready: done)
         if g != walkGoal {
-            trace("nav: 自动带路 \(g?.label ?? "不带（东西没齐、不知道去哪收集）") 步骤 \(goal) 交给 \(endNpc ?? "?")")
+            trace("nav: 自动带路 \(g?.label ?? "不带（东西没齐、不知道去哪收集）") 步骤 \(goal)；\(factsText)")
             walkGoal = g; walkHint = nil; updateHint()
         }
     }
@@ -96,102 +82,18 @@ final class NavModel: ObservableObject {
     func setWalk(shortcut s: String?) { if s != shortcut { shortcut = s } }
     func setWalk(hint: NavHint?) { guard walkHint != hint else { return }; walkHint = hint; updateHint() }
     var onWalk: (() -> Void)?
-    var active: Bool { walkGoal != nil || target != nil || guideOn || listOnly || stage != nil || mobFocus != nil }
-    private var liveRoute: NavRoute? { mobRoute ?? (guideOn ? guide?.route : route) }
-    /// 本图怪物里点了哪种：箭头先带去它的刷新点，再点一下、换图就取消
-    @Published private(set) var mobFocus: String?
-    private var mobRoute: NavRoute? { mobFocus.flatMap { n in mapId.flatMap { MobBook.shared.route(in: $0, mob: n) } } }
-    func focus(_ mob: String) { mobFocus = mobFocus == mob ? nil : mob; updateHint() }
-    /// 本图里任务要打、还没打够的怪（用户定：不列全部，没任务就不显示）；正在带路的留着
-    var mobsHere: [(name: String, n: Int)] {
-        (mapId.map { MobBook.shared.list(in: $0) } ?? []).filter { m in
-            mobFocus == m.name || mobTask(m.name).map { !$0.done } ?? (target?.accepted == true && target?.mobs.contains(m.name) == true)
-        }
-    }
-    /// 已接的任务要打它（或它掉的东西）：没够的 “7/8”，没读到数的 “任务”，都够了 “✓”
-    func mobTask(_ mob: String) -> (text: String, done: Bool)? {
-        var all = book.open.map { ($0.target, $0.progress) }
-        if let t = target, t.accepted == true {
-            all.removeAll { QuestOpen.key($0.0) == QuestOpen.key(t) }
-            all.insert((t, progress), at: 0)
-        }
-        var done = false, want = false
-        for (t, p) in all {
-            let mine = p.filter { $0.value.count == 2 && ($0.key == mob || NavDB.shared.mob(forObjective: $0.key, target: t) == mob) }
-            if let l = mine.filter({ $0.value[0] < $0.value[1] }).min(by: { ($0.key == mob ? 0 : 1, $0.key) < ($1.key == mob ? 0 : 1, $1.key) }) { return ("任务 \(l.value[0])/\(l.value[1])", false) }
-            if !mine.isEmpty { done = true } else if t.mobs.contains(mob), !t.mobGuess { want = true }
-        }
-        return want ? ("任务", false) : done ? ("任务 ✓", true) : nil
-    }
-    private func updateGuide() {
-        guard guideOn, let c = collect, let m = mapId else { if guide != nil { guide = nil }; return }
-        if guideGoal == m { guideGoal = nil }
-        let at = me.flatMap { r in r.y.map { NavPoint(x: r.x, y: $0) } }
-        var s = NavDB.shared.guide(from: m, me: at, done: c.done.union(c.skipped), goal: guideGoal, skipMaps: c.skippedMaps)
-        // 走动中不换来换去：原来那一项还没采就继续指它
-        if guideHadPos || at == nil, let old = guide, old.goalMap == m, old.key != nil, s?.goalMap == m, let k = old.key, !c.done.contains(k), !c.skipped.contains(k), !c.skippedMaps.contains(m) { var o = old; o.left = s!.left; s = o }
-        guideHadPos = at != nil
-        if s != guide { guide = s; trace("guide: \(s?.title ?? "没有能走到的了")"); updateHint() }
-    }
-    private var me: MiniMapReading?
-    /// 游戏画面大小（不含标题栏）
-    private var view: CGSize?
+    var active: Bool { walkGoal != nil || target != nil || stage != nil }
     /// 小地图窗口的位置（窗口内的点）
     private var miniRect: CGRect?
-    private var meMisses = 0
-    private var posBusy = false
-    @Published private(set) var mapId: Int? { didSet { if mapId != oldValue { mapSince = Date(); if mobFocus != nil { mobFocus = nil } } } }
-    private var mapSince = Date()
-    /// 自己在哪张图捡到过什么
-    private var finds = FindLog()
-    private let findsURL = dataDir.appendingPathComponent("myfinds.json")
-    /// 店里卖的（去过的 NPC 商店自己记下的）：东西 → 哪张图
-    private var sales: [String: [String]] = UserDefaults.standard.dictionary(forKey: "shopSales") as? [String: [String]] ?? [:]
-    func shopSells(_ names: [String]) {
-        guard !mapStale, let m = mapId, let key = NavDB.shared.mapKey(m), Date().timeIntervalSince(mapSince) > 3 else { return }
-        var new = 0
-        for n in names where !(sales[n] ?? []).contains(key) { sales[n, default: []].append(key); new += 1 }
-        guard new > 0 else { return }
-        UserDefaults.standard.set(sales, forKey: "shopSales")
-        trace("nav: \(key) 卖 \(new) 样新东西"); update()
-    }
-    /// 买得到的图里走最近的
-    private func saleMap(_ item: String) -> Int? {
-        let ids = (sales[item] ?? []).compactMap { NavDB.shared.mapId(key: $0) }
-        guard let m = mapId else { return ids.first }
-        return ids.min { (NavDB.shared.route(from: m, map: $0, item: item)?.hops ?? 99) < (NavDB.shared.route(from: m, map: $1, item: item)?.hops ?? 99) }
-    }
-    private func foundMap(_ item: String) -> Int? { finds.best(item).flatMap { NavDB.shared.mapId(key: $0) } ?? huntMap(item) ?? saleMap(item) }
-    /// 打怪记录里捡到过的图（没接任务时捡的也算）
-    var huntMap: (String) -> Int? = { _ in nil }
-    @Published private(set) var mapStale = false
-    @Published private(set) var route: NavRoute?
     /// 坐车 / 回城卷更快时的说明
     @Published private(set) var shortcut: String?
     /// 要的东西都够了，可以交
     var ready: Bool { target.map { NavDB.shared.next(progress, target: $0) == .end } ?? false }
-    private var misses = 0
-    private var busy = false
-    private var pending: Int?
     var onQuestChange: (() -> Void)?
-    /// 一下到了不相邻的图（坐车、回城卷、NPC 送）
-    var onJump: ((Int, Int) -> Void)?
-    /// 预览、测试用
-    func setMap(_ id: Int) { mapId = id; update() }
 
-    var npc: Int? {
-        switch goal { case .start: return target?.start; case .end: return target?.end; case .mob, .find: return nil }
-    }
     /// 任务目标的进度（名字 → [已有, 要几个]），打开任务详情时更新
     @Published private(set) var progress: [String: [Int]] = UserDefaults.standard.dictionary(forKey: "navProgress") as? [String: [Int]] ?? [:]
     init() {
-        if let d = try? Data(contentsOf: findsURL), let f = try? JSONDecoder().decode(FindLog.self, from: d) { finds = f }
-        // 以前存下的任务没有怪：任务原文写了谁掉的就补上
-        if var t = target, t.mobs.isEmpty, let q = t.questId {
-            let told = NavDB.shared.itemMobs(q)
-            t.mobs = (NavDB.shared.quest(q)?.items ?? []).compactMap { told[$0.name] ?? NavDB.shared.describedMob($0.name) }
-            if !t.mobs.isEmpty { t.mobGuess = true; target = t }
-        }
         goal = Self.firstGoal(target); applyProgress(); updateHint()
     }
 
@@ -200,27 +102,21 @@ final class NavModel: ObservableObject {
     private var progressGuard = ProgressGuard()
     func setProgress(_ objectives: [(name: String, count: String)], sure: Bool = true) {
         guard let t = target else { return }
+        // 观察日志（回放测试用）：一行 JSON，只有文字
+        if let d = try? JSONSerialization.data(withJSONObject: ["src": sure ? "任务窗口" : "追踪框", "quest": tipTitle ?? t.title, "obj": objectives.map { [$0.name, $0.count] }], options: [.sortedKeys]), let j = String(data: d, encoding: .utf8) { trace("obs: \(j)") }
         var read = NavDB.shared.progress(objectives, target: t)
         if !sure { read = progressGuard.accept(read, now: progress) }
         // 追踪框里的数涨了：告诉走图记录（公开版记“这张图有这种怪”）
         if !sure { for (k, v) in read { if let o = progress[k], o.count == 2, v.count == 2, o[1] == v[1], v[0] > o[0], v[0] - o[0] <= 10 { onGain?(k, v[0] - o[0]) } } }
-        // 追踪框里某样东西的数量在这张图涨了：记下这里捡到过
-        if !sure, !mapStale, let m = mapId, let key = NavDB.shared.mapKey(m) {
-            let items = Set(t.questId.flatMap { NavDB.shared.quest($0) }?.items.map(\.name) ?? [])
-            var learned = false
-            for (k, v) in read where items.contains(k) {
-                guard let n = FindLog.gained(old: progress[k], new: v, secondsInMap: Date().timeIntervalSince(mapSince)) else { continue }
-                finds.add(k, map: key, n: n); learned = true
-                trace("nav: 捡到 \(k) ×\(n) 在 \(key)")
-            }
-            if learned, let d = try? JSONEncoder().encode(finds) {
-                try? FileManager.default.createDirectory(at: findsURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try? d.write(to: findsURL, options: .atomic)
-                update()
-            }
-        }
         var old = progress
-        if t.questId == nil { let u = QuestHelper.unify(read, with: progress); read = u.read; for k in u.drop { old[k] = nil } }
+        // 核对（QuestCore）：这次读到、卡上没有的写一行；以前存下的认花名字一起去掉
+        let needs = QuestCore.needs(text: t.en ?? "")
+        let lost = objectives.map(\.name).filter { read[$0] == nil && QuestCore.canonical($0, needs: needs) == nil }
+        if !lost.isEmpty { trace("nav: 丢掉（任务卡上没有）\(lost)") }
+        let c = QuestCore.clean(old, needs: needs)
+        if !c.dropped.isEmpty { trace("nav: 清掉以前记下的认花名字 \(c.dropped)") }
+        old = c.keep
+        let u = QuestHelper.unify(read, with: old); read = u.read; for k in u.drop { old[k] = nil }
         let new = old.merging(read) { _, b in b }
         if !new.isEmpty, t.accepted == nil { var x = t; x.accepted = true; x.notStarted = false; setTarget(x) }
         guard new != progress else { return }
@@ -235,7 +131,7 @@ final class NavModel: ObservableObject {
         guard let t = target, !t.notStarted else { return }
         switch NavDB.shared.next(progress, target: t) {
         case .mob(let m): goal = .mob(m)
-        case .end: if t.end != nil || t.questId == nil { goal = .end }
+        case .end: goal = .end
         case .keep:
             // 现在这种怪的已经够了，剩下的不知道哪里出：别再指着已经打完的怪
             // 东西没齐也别指着去交
@@ -263,8 +159,6 @@ final class NavModel: ObservableObject {
     enum State { case todo, doing, done
         var color: Color { switch self { case .todo: return .mSub; case .doing: return Color(nsColor: Maple.warn); case .done: return Color(nsColor: Maple.done) } }
     }
-    /// 这样东西是去买的
-    func bought(_ n: String) -> Bool { finds.best(n) == nil && huntMap(n) == nil && sales[n] != nil }
     var startState: State { target?.accepted == true ? .done : target?.notStarted == true ? .doing : .todo }
     func mobState(_ m: String) -> State { mobDone(m) ? .done : target?.accepted == true ? .doing : .todo }
     /// 一样东西：没有进度或 0 个 = 没开始
@@ -280,16 +174,11 @@ final class NavModel: ObservableObject {
         guard let t = target else { return [] }
         return progress.filter { $0.value[0] < $0.value[1] && NavDB.shared.mob(forObjective: $0.key, target: t) == nil }.keys.sorted()
     }
-    /// 现在要找的东西从哪来（按资料表；自己捡到过的不用）
-    var sourceNote: String? {
-        guard case .find(let n) = goal, foundMap(n) == nil else { return nil }
-        return NavDB.shared.sourceText(n)
-    }
     func useUp(_ n: String) -> Bool { target.map { NavDB.shared.useUp(n, target: $0) } ?? false }
     /// 目标的名字：资料里没有的任务用屏幕上认到、系统翻译的
-    func name(_ n: String) -> String { target?.zh?[n] ?? (target?.questId == nil ? QuestTips.mobZh(n) : nil) ?? (NavDB.shared.hasMob(n) ? NavDB.shared.mobName(n) : NavDB.shared.itemName(n)) }
+    func name(_ n: String) -> String { target?.zh?[n] ?? QuestTips.mobZh(n) ?? (NavDB.shared.hasMob(n) ? NavDB.shared.mobName(n) : NavDB.shared.itemName(n)) }
     /// 资料里没有的任务：怎么做（经验）
-    var tip: String? { target.flatMap { $0.questId == nil ? QuestTips.note(text: $0.en ?? "", items: progress.keys.sorted()) : nil } }
+    var tip: String? { target.flatMap { QuestTips.note(text: $0.en ?? "", items: progress.keys.sorted()) } }
     private var tipItems: [String] { progress.keys.sorted() }
     /// 找谁接、找谁交（经验里有的，或刚和谁说完话接的）
     var fromText: String? { target.flatMap { t in QuestTips.from(text: t.en ?? "", items: tipItems) ?? (t.giver ?? acceptedFrom(t)).map { g in g + (walkNpc?(g).map { "（\($0)）" } ?? "") } } }
@@ -301,11 +190,11 @@ final class NavModel: ObservableObject {
     var walkHere: (() -> String?)?
     /// 走过的图（按名字）→ 可以带去
     var walkMap: ((String) -> WalkNav.Goal?)?
-    var tipTitle: String? { target.flatMap { $0.questId == nil ? QuestTips.title(text: $0.en ?? "", items: tipItems) : nil } }
-    /// 没有资料表：这一样要打谁
-    func tipMob(_ n: String) -> String? { target?.questId == nil && NavDB.shared.maps.isEmpty ? QuestTips.mob(n) : nil }
-    /// 没有资料表、知道交给谁：点哪个按钮，下面只写哪个（用户定，别混在一起）
-    var stepwise: Bool { target?.questId == nil && NavDB.shared.maps.isEmpty && endNpc != nil }
+    var tipTitle: String? { target.flatMap { QuestTips.title(text: $0.en ?? "", items: tipItems) } }
+    /// 这一样要打谁（自己写的经验、任务卡、怪物资料）
+    func tipMob(_ n: String) -> String? { target == nil ? nil : QuestTips.mob(n) }
+    /// 知道交给谁：点哪个按钮，下面只写哪个（用户定，别混在一起）
+    var stepwise: Bool { target != nil && endNpc != nil }
     var stepLines: [(String, State)] {
         guard let t = target else { return [] }
         func line(_ n: String, _ verb: String) -> (String, State) { (verb + " " + name(n) + countText(n) + (itemState(n) == .done ? " ✓" : ""), itemState(n)) }
@@ -317,7 +206,15 @@ final class NavModel: ObservableObject {
             return (progress[g] != nil ? [line(g, "打")] : []) + drops.map { line($0, "收集") }
         default:
             let left = tipMobs.map { "打 " + name($0) + tipCount($0) } + unknownItems.filter { tipMob($0) == nil }.map { "找 " + name($0) + countText($0) }
-            return [left.isEmpty ? ("东西齐了，可以交了 ✓", .done) : ("还不能交，先去" + left.joined(separator: "、"), .todo)]
+            if !left.isEmpty { return [("还不能交，先去" + left.joined(separator: "、"), .todo)] }
+            // 什么都没看到不等于齐了：资料里没写要做什么就照实说
+            switch readyTri {
+            case .yes: return [("东西齐了，可以交了 ✓", .done)]
+            case .no: return [("还不能交，东西没齐", .todo)]
+            case .unknown:
+                let who = endText ?? "交任务的人"
+                return [stepsKnown ? ("还没看到进度，打开任务详情看一眼", .todo) : ("资料里没写这一步要做什么，先去找 " + who + (turnIn?.sure == false ? "（按任务线推的，没核实）" : ""), .doing)]
+            }
         }
     }
     var stepTip: String? {
@@ -337,22 +234,28 @@ final class NavModel: ObservableObject {
     }
     func tipCount(_ m: String) -> String { tipLeft(m).map { " \($0[0])/\($0[1])" } ?? "" }
     var fromNpc: String? { fromText?.components(separatedBy: "（")[0] }
-    var endNpc: String? { target.flatMap { QuestTips.npc(text: $0.en ?? "", items: tipItems) ?? WalkNav.endNpc(text: $0.en ?? "", names: npcNames?() ?? []) ?? $0.giver } }
+    /// 交给谁（判断层 QuestFacts）：经验、任务卡 → 正文 → 任务线推断；都没有就是不知道，不拿接任务的人顶上
+    var turnIn: NpcFact? { target.flatMap { QuestFacts.turnIn(text: $0.en ?? "", items: tipItems, names: npcNames?() ?? []) } }
+    var endNpc: String? { turnIn?.npc }
+    /// 要做的事知不知道、能不能交（三种：能 / 不能 / 不知道）
+    var stepsKnown: Bool { target.map { QuestFacts.stepsKnown(text: $0.en ?? "", items: tipItems, progress: progress) } ?? false }
+    var readyTri: Tri { target.map { QuestFacts.ready(text: $0.en ?? "", items: tipItems, progress: progress) } ?? .unknown }
+    var factsText: String { target.map { QuestFacts.describe(text: $0.en ?? "", items: tipItems, names: npcNames?() ?? [], progress: progress) } ?? "没有任务" }
     /// 见过的、资料里有的 NPC 名字（从任务正文里认交任务的人）
     var npcNames: (() -> [String])?
-    private var endTown: String? { endNpc.flatMap { n in walkNpc?(n) ?? target.flatMap { QuestTips.town(text: $0.en ?? "", items: tipItems) } } }
-    var endText: String? { endNpc.map { n in n + (endTown.map { "（\($0)）" } ?? "") } }
+    private var endTown: String? { endNpc.flatMap { n in walkNpc?(n) ?? turnIn?.place } }
+    var endText: String? { endNpc.map { n in (turnIn?.sure == false ? "可能是 " : "") + n + (endTown.map { "（\($0)）" } ?? "") } }
     func pick(_ g: Goal) {
         goal = g
-        if NavDB.shared.maps.isEmpty { walkPicked = nil; onWalk?() }
+        walkPicked = nil; onWalk?()
     }
     /// 点中的这一步要去哪张图
     var tipDest: String? {
-        guard NavDB.shared.maps.isEmpty, target != nil else { return nil }
+        guard target != nil else { return nil }
         func at(_ who: String, _ p: String) -> String? {
             let h = walkHops?(p)
             if h == 0 { return "就在这张图：\(who)" }
-            return "目的地：\(who) 在「\(p)」" + (h.map { "，走路 \($0) 张图" } ?? (QuestTips.way(p).last.map { "，从 \($0) 进" + (QuestTips.hiddenDoor(p) ? "（隐藏门）" : "") } ?? "，还没走过"))
+            return "目的地：\(who) 在「\(p)」" + (h.map { "，走路 \($0) 张图" } ?? "，地图资料里连不到")
         }
         switch goal {
         case .start:
@@ -384,18 +287,9 @@ final class NavModel: ObservableObject {
     /// 没有资料表：东西捡到过的图、NPC 在哪张图、走过的图要走几张
     var walkNpc: ((String) -> String?)?
     var walkHops: ((String) -> Int?)?
-    /// 还差什么、没资料
-    var missing: String? {
-        // 没有资料时，差几个上面按钮、步骤里都写了，不再说一遍
-        if NavDB.shared.maps.isEmpty { return nil }
-        guard case .find(let n) = goal, foundMap(n) == nil, route == nil else { return nil }
-        // 有资料、只是没路线（要 NPC 送、或还没认出地图）
-        if let s = NavDB.shared.sourceText(n) { return "还差 \(name(n))，" + s }
-        return "还差 \(name(n))" + (progress[n].map { " \($0[0])/\($0[1])" } ?? "") + "，这样东西还没有资料"
-    }
     /// 还没接 → 去接；要打怪 → 先去打怪；否则去交
     private static func firstGoal(_ t: NavTarget?) -> Goal {
-        if t?.notStarted == true, t?.start != nil || t?.questId == nil { return .start }
+        if t?.notStarted == true { return .start }
         if let m = t?.mobs.first { return .mob(m) }
         return .end
     }
@@ -424,54 +318,24 @@ final class NavModel: ObservableObject {
             let stale = progress.keys.filter { !keep.contains($0) }
             if !stale.isEmpty { for k in stale { progress[k] = nil }; UserDefaults.standard.set(progress, forKey: "navProgress"); trace("nav: 去掉别的任务留下的进度 \(stale.sorted())") }
         }
+        if !same, let t { trace("nav: 换任务 \(t.title)；\(factsText)") }
         if !same {
             progress = [:]; progressGuard = ProgressGuard(); UserDefaults.standard.removeObject(forKey: "navProgress")
             goal = Self.firstGoal(t)
             // 换回以前接着的：进度还在
-            if let t, t.accepted == true, let o = book[QuestOpen.key(t)], !o.progress.isEmpty { progress = o.progress; UserDefaults.standard.set(progress, forKey: "navProgress"); applyProgress() }
-            // 聊天框里说过得到的东西（NPC 给的信）直接算上
-            if let t, t.accepted == true, progress.isEmpty {
-                let have = (t.questId.flatMap { NavDB.shared.quest($0) }?.items ?? []).compactMap { i in i.count > 0 ? given[i.name].map { (name: i.name, count: "\(min($0, i.count))/\(i.count)") } : nil }
-                if !have.isEmpty { progress = NavDB.shared.progress(have, target: t); applyProgress() }
-            }
+            if let t, t.accepted == true, let o = book[QuestOpen.key(t)], !o.progress.isEmpty { progress = QuestCore.clean(o.progress, needs: QuestCore.needs(text: t.en ?? "")).keep; UserDefaults.standard.set(progress, forKey: "navProgress"); applyProgress() }
         }
         if let t { if t.accepted == true { note(t, progress) } else if t.accepted == false { drop(QuestOpen.key(t)) } }
         update()
-        trace("nav: 目标 \(t.map { "\($0.title) \($0.questId ?? 0)" } ?? "无")")
-        if let t, t.questId == nil { trace("nav: 任务经验 " + (QuestTips.matched(text: t.en ?? "", items: progress.keys.sorted()).map { "对上 \($0)" } ?? "没有（任务卡 \(QuestCards.count) 张）")) }
+        trace("nav: 目标 \(t.map(\.title) ?? "无")")
+        if let t { trace("nav: 任务经验 " + (QuestTips.matched(text: t.en ?? "", items: progress.keys.sorted()).map { "对上 \($0)" } ?? "没有（任务卡 \(QuestCards.count) 张）")) }
         onQuestChange?()
     }
-    private func update() {
-        var r: NavRoute?
-        if let m = mapId {
-            if case .mob(let n) = goal { r = NavDB.shared.route(from: m, mob: n) }
-            else if case .find(let n) = goal { r = foundMap(n).flatMap { NavDB.shared.route(from: m, map: $0, item: n) } ?? NavDB.shared.sourceRoute(from: m, item: n) }
-            else if let n = npc { r = NavDB.shared.route(from: m, npc: n) }
-        }
-        if r != route { route = r }
-        var mob: String?
-        if case .mob(let n) = goal { mob = n }
-        updateGuide()
-        let s = mapId.flatMap { NavDB.shared.shortcut(from: $0, npc: npc, mob: mob, walk: r) }
-        if s != shortcut { shortcut = s }
-        updateHint()
-    }
-    /// 到了打怪的图：后面写上还差多少
-    private func withRemaining(_ h: NavHint) -> NavHint {
-        guard route?.kind == .mob, let left = progress.filter({ $0.value[0] < $0.value[1] }).sorted(by: { $0.key < $1.key }).first else { return h }
-        let name = NavDB.shared.hasMob(left.key) ? NavDB.shared.mobName(left.key) : NavDB.shared.itemName(left.key)
-        return NavHint(dir: h.dir, text: h.text + "（\(h.text.hasSuffix(name) ? "" : name + " ")\(left.value[0])/\(left.value[1])）")
-    }
+    private func update() { updateHint() }
     private func updateHint() {
         var h: NavHint?
-        // 有任务就一定显示点什么：认不出地图、没路线也要说清楚原因
-        if let r = mobRoute, let m = mapId.flatMap({ NavDB.shared.maps[$0] }), !mapStale {
-            h = NavHint.make(r, me: me, map: m, view: view)
-        } else if guideOn {
-            if let m = mapId.flatMap({ NavDB.shared.maps[$0] }), !mapStale {
-                h = guide.map { NavHint.make($0.route, me: me, map: m, view: view) } ?? NavHint(dir: .none, text: "走得到的都采好了")
-            } else { h = NavHint(dir: .none, text: ocrNotice ?? "没认出当前地图，正在重试") }
-        } else if walkGoal != nil, NavDB.shared.maps.isEmpty {
+        // 有任务就一定显示点什么：没走过、不知道在哪也要说清楚
+        if walkGoal != nil {
             h = walkHint ?? NavHint(dir: .none, text: "走过的门还连不到那里")
         } else if stepwise {
             // 没走过的地方也要有一句，不然像坏了
@@ -482,78 +346,10 @@ final class NavModel: ObservableObject {
             case .start: h = target?.accepted == true ? nil : fromText.map { NavHint(dir: .none, text: "找 \($0)，还没见过") }
             default: h = endText.map { NavHint(dir: .none, text: "找 \($0)，还没见过") }
             }
-        } else if target != nil, !NavDB.shared.maps.isEmpty {      // 没有地图资料（公开版）：只在面板上写怎么做，不显示箭头条
-            if case .find(let n) = goal, useUp(n) { h = NavHint(dir: .none, text: "打开背包（I）→ Use，双击 \(name(n))") }
-            else if let n = waitLevel { h = NavHint(dir: .none, text: "先升到 \(n) 级，再找 \(npc.map { NavDB.shared.npcName($0) } ?? "NPC")（现在 \(myLevel() ?? 0) 级）") }
-            else if let s = missing { h = NavHint(dir: .none, text: s) }
-            else if let m = mapId.flatMap({ NavDB.shared.maps[$0] }), !mapStale {
-                h = route.map { withRemaining(NavHint.make($0, me: me, map: m, view: view)) } ?? NavHint(dir: .none, text: "没有去那里的路线资料")
-            } else { h = NavHint(dir: .none, text: ocrNotice ?? "没认出当前地图，正在重试") }
         }
-        if h != hint { hint = h; trace("nav: 箭头 \(h.map { "\($0.dir) \($0.text)" } ?? "无")，自己 \(me.map { "\(Int($0.x)),\($0.y.map { String(Int($0)) } ?? "?")" } ?? "没认出")") }
+        if h != hint { hint = h; trace("nav: 箭头 \(h.map { "\($0.dir) \($0.text)" } ?? "无")") }
     }
 
-    /// 每 0.4 秒：看小地图上的黄点（不识别文字）
-    func positionTick(locator: GameWindowLocator, g: GameWindowInfo) async {
-        view = CGSize(width: g.frameTopLeft.width, height: g.frameTopLeft.height - 28)
-        guard active, !posBusy, let m = mapId.flatMap({ NavDB.shared.maps[$0] }), liveRoute?.next.isEmpty == false || NavDB.shared.unplaced(m.id) else { return }
-        posBusy = true; defer { posBusy = false }
-        // 室内没有小地图：图不比窗口宽时画面居中不动，认自己脚下的名牌就知道站在哪
-        if m.mini.isEmpty {
-            let win = g.frameTopLeft.size, name = playerName()
-            guard let client, !name.isEmpty, m.box[2] - m.box[0] <= win.width + 2, Date().timeIntervalSince(nameTry) > (tag == nil ? 0.9 : 0.35) else { return }
-            if tagName != name { tagName = name; tagTwice = nil; tag = UserDefaults.standard.data(forKey: "nameTag@\(name)").flatMap { try? JSONDecoder().decode(TagShape.self, from: $0) } }
-            nameTry = Date()
-            let w = min(win.width, m.box[2] - m.box[0]), r = CGRect(x: ((win.width - w) / 2).rounded(), y: 100, width: w.rounded(), height: win.height - 265)
-            guard r.height > 100, let img = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }) else { return }
-            // 先按字形表拼出名字找，连聊天框后面变灰的也找（状态栏里也有名字，截到聊天框底下为止）
-            let low = CGRect(x: r.minX, y: r.minY, width: r.width, height: win.height - 100 - 66)
-            if let t = TagShape.make(name), let big = await withTimeout(2, { await locator.capture(g, rect: low, outputScale: 2) }),
-               let f = await Task.detached(operation: { t.find(big, scale: 2) }).value {
-                guard mapId == m.id else { return }
-                me = MiniMapReading(x: m.box[0] + f * (m.box[2] - m.box[0]), y: nil); meMisses = 0; updateHint(); return
-            }
-            // 名牌的笔画每次都一样：认准过就照图案找，不认字
-            if let t = tag, let f = await Task.detached(operation: { t.find(img, scale: 2) }).value {
-                guard mapId == m.id else { return }
-                me = MiniMapReading(x: m.box[0] + f * (m.box[2] - m.box[0]), y: nil); meMisses = 0; updateHint(); return
-            }
-            if tag != nil, Date().timeIntervalSince(nameOCR) < 2 { meMisses += 1; if meMisses > 25 { me = nil; updateHint() }; return }
-            nameOCR = Date()
-            guard let lines = await withTimeout(3, { client.recognize(img) }), mapId == m.id else { return }
-            // 整行正好就是自己的名字：记下笔画，连着两次一样才用
-            if let l = lines.first(where: { $0.text.trimmingCharacters(in: .whitespaces) == name }),
-               let t = TagShape.learn(img, box: CGRect(x: l.minX, y: l.minY, width: l.maxX - l.minX, height: l.maxY - l.minY), scale: 2) {
-                if t == tagTwice, t != tag { tag = t; if let d = try? JSONEncoder().encode(t) { UserDefaults.standard.set(d, forKey: "nameTag@\(name)") }; trace("nav: 记住名牌 \(name) \(t.w)x\(t.h) \(t.on.count) 点") }
-                tagTwice = t
-            }
-            if let f = NameTag.find(lines, name: name) {
-                me = MiniMapReading(x: m.box[0] + f * (m.box[2] - m.box[0]), y: nil); meMisses = 0
-            } else { meMisses += 1; if meMisses < 10 { return }; me = nil }
-            updateHint()
-            return
-        }
-        let b = miniRect ?? CGRect(x: 0, y: 28, width: 300, height: 290)
-        let r = CGRect(x: b.minX - 4, y: b.minY - 2, width: b.width + 8, height: 300).intersection(CGRect(origin: .zero, size: g.frameTopLeft.size))
-        guard let img = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }) else { return }
-        let v = await Task.detached { MiniMap.read(img, scale: 2, map: m) }.value
-        // 调试：CT_DEBUG_DUMP 时存下没认出位置的小地图
-        if v == nil, let dir = ProcessInfo.processInfo.environment["CT_DEBUG_DUMP"],
-           let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: dir + "/nav-miss.png") as CFURL, "public.png" as CFString, 1, nil) {
-            CGImageDestinationAddImage(d, img, nil); CGImageDestinationFinalize(d); trace("nav: 没算出位置 \(m.name) \(MiniMap.canvas(in: img, scale: 2).map { "\($0)" } ?? "没找到画面")")
-        }
-        guard mapId == m.id else { return }
-        if let v {
-            me = v; meMisses = 0; watchOffer(v, m); watchDoors(v, m)
-            if guideOn, !guideHadPos, v.y != nil { updateGuide() }
-        } else {
-            // 黄点偶尔被别的点盖住：先沿用刚才的，连续 5 次（2 秒）都没有才算认不出
-            meMisses += 1
-            if meMisses < 5 { return }
-            me = nil
-        }
-        updateHint()
-    }
 
     /// 识别还没准备好 / 卡住了：认不出地图时写这个原因
     @Published private(set) var ocrNotice: String?
@@ -568,7 +364,6 @@ final class NavModel: ObservableObject {
     private var closed = UserDefaults.standard.bool(forKey: "navClosed")
     func close() { closed = true; UserDefaults.standard.set(true, forKey: "navClosed"); if target == nil { objectWillChange.send(); onQuestChange?() }; setTarget(nil) }
 
-    private var helperStep: Int?
     /// 每 3 秒：看右上角的 Quest Helper（玩家可能把它往下挪，躲开 buff 图标：范围放大到右边上半截，靠标题认），更新进度；没在导航时自动导航第一个追踪的任务
     func helperTick(locator: GameWindowLocator, g: GameWindowInfo, client: OCRClient) async {
         loadBook()
@@ -586,133 +381,24 @@ final class NavModel: ObservableObject {
         let log = items.map { "\($0.title): " + $0.objectives.map { "\($0.name) \($0.count)" }.joined(separator: ", ") }.joined(separator: " | ")
         if log != helperLog { helperLog = log; trace("nav: 追踪 \(log)") }
         onCounts?(items.flatMap { $0.objectives.compactMap { o in Int(o.count.split(separator: "/").first ?? "").map { (o.name, $0) } } })
-        // 系列任务做到下一步了（这一步不在追踪里、下一步在）：跟着换，不用再打开任务详情。连着看到两次才换
-        let step = QuestHelper.nextStep(items, target: target)
-        if let step, step.0.questId == helperStep { let was = target.map { QuestOpen.key($0) }; setTarget(step.0); if let was { drop(was) } }
-        helperStep = step?.0.questId
-        // 正在带路的任务（公开版）：追踪框里的目标和它对得上（名字一样、要几个一样）就直接用，不用先在清单里对号
-        if !NavDB.shared.hasQuests, let t = target, t.questId == nil,
+        // 正在带路的任务：追踪框里的目标和它对得上（名字一样、要几个一样）就直接用，不用先在清单里对号
+        if target != nil,
            let it = items.first(where: { it in it.objectives.contains { x in progress[x.name].map { $0.count == 2 && "\($0[1])" == x.count.split(separator: "/").last.map(String.init) } ?? false } }) {
             setProgress(it.objectives, sure: false)
         }
         // 追踪里的都是接了的：记进清单（现在导航的由下面处理）
-        for it in items where !it.objectives.isEmpty && !NavDB.shared.hasQuests {
+        for it in items where !it.objectives.isEmpty {
             guard let o = book.match(it) else { continue }
             if let t = target, QuestOpen.key(t) == o.key { setProgress(it.objectives, sure: false) }
             else { note(o.target, bookGuards[o.key, default: ProgressGuard()].accept(NavDB.shared.progress(it.objectives, target: o.target), now: o.progress)) }
         }
-        for it in items where !it.objectives.isEmpty {
-            guard var t = NavDB.shared.target(title: it.title, paragraphs: [it.title], summary: ""), t.questId != nil, target.map({ QuestOpen.key($0) }) != QuestOpen.key(t) else { continue }
-            let k = QuestOpen.key(t)
-            if let o = book[k] { t = o.target } else { t.accepted = true; t.notStarted = false }
-            note(t, bookGuards[k, default: ProgressGuard()].accept(NavDB.shared.progress(it.objectives, target: t), now: book[k]?.progress ?? [:]))
-        }
-        guard let (t, it) = QuestHelper.pick(items, target: target) else { return }
-        if target == nil { setTarget(t) }
-        // 追踪里有的就是已经接了的
-        if var x = target, x.notStarted || x.accepted != true { x.notStarted = false; x.accepted = true; setTarget(x) }
-        if let t = target, book[QuestOpen.key(t)] == nil { note(t, progress) }
-        setProgress(it.objectives, sure: false)
     }
 
-    /// 资料里没位置的门：把走动时看到的蓝圈攒起来对号；同样的结果连着 3 次才用
-    private var doorMap = 0, doorSeen: [NavPoint] = [], doorHits = 0, doorLast: [Int: NavPoint]?
-    private func watchDoors(_ v: MiniMapReading, _ m: NavMap) {
-        if doorMap != m.id { doorMap = m.id; doorSeen = []; doorHits = 0; doorLast = nil }
-        guard NavDB.shared.unplaced(m.id) else { return }
-        for d in v.doors where !doorSeen.contains(where: { abs($0.x - d.x) < 60 && abs($0.y - d.y) < 80 }) { doorSeen.append(d) }
-        let r = NavDB.shared.placeDoors(m.id, rings: doorSeen)
-        doorHits = r != nil && r == doorLast ? doorHits + 1 : 0
-        doorLast = r
-        guard let r, doorHits >= 2 else { return }
-        NavDB.shared.setDoors(m.id, r)
-        trace("nav: 从小地图对出门 \(r.map { "\(NavDB.shared.mapName($0.key)) \(Int($0.value.x)),\(Int($0.value.y))" })")
-        update()
-    }
-
-    /// 最近一次看到 NPC 对话框
-    var talkedAt = Date.distantPast
-    private var offerSeen: Int?, offerGone = 0
-    /// 给任务的 NPC 头上的“!”：说完话没了就是接了
-    private func watchOffer(_ v: MiniMapReading, _ m: NavMap) {
-        guard let t = target, t.accepted != true, let s = t.start,
-              let at = m.npcs.first(where: { $0.first.map(Int.init) == s }), at.count >= 3 else { offerSeen = nil; offerGone = 0; return }
-        func near(_ p: NavPoint) -> Bool { abs(p.x - at[1]) < 70 && abs(p.y - at[2]) < 90 }
-        if v.offers.contains(where: near) { offerSeen = t.questId ?? s; offerGone = 0; return }
-        // 绿点看得到、没有“!”，连着 3 次
-        guard v.npcs.contains(where: near), offerSeen == t.questId ?? s, Date().timeIntervalSince(talkedAt) < 60 else { return }
-        offerGone += 1
-        guard offerGone >= 3 else { return }
-        offerSeen = nil; offerGone = 0
-        trace("nav: 接了 \(t.title)（“!”没了）")
-        var x = t; x.accepted = true; x.notStarted = false; setTarget(x)
-    }
-
-    /// 聊天框说得到的东西
-    private var given: [String: Int] = [:]
-    func chatItem(_ raw: String) {
-        if let l = HuntLog.lost(raw) { given[l.name] = nil; return }
-        let fixed = HuntLog.fixItemLine(raw)
-        guard fixed.range(of: "[xX×][0-9]+\\s+ea[a-z]{1,3}ed", options: .regularExpression) != nil, let (name, n) = HuntLog.item(fixed) else { return }
-        given[name, default: 0] += n
-        if let t = target, t.accepted == true, let i = t.questId.flatMap({ NavDB.shared.quest($0) })?.items.first(where: { $0.name == name }), i.count > 0, progress[name] == nil {
-            setProgress([(name: name, count: "\(min(given[name]!, i.count))/\(i.count)")])
-        }
-    }
-
-    private func npcHere(_ id: Int?) -> Bool {
-        guard let id, let m = mapId else { return false }
-        return NavDB.shared.maps[m]?.npcs.contains { $0.first.map(Int.init) == id } == true
-    }
-    /// 交出的正好是某个已接任务要的东西（数量够），人在要交的 NPC 那张图：那个任务做完了
-    private func handedIn(_ raw: String) -> String? {
-        guard let l = HuntLog.lost(raw) else { return nil }
-        var all = book.open.map(\.target)
-        if let t = target, t.accepted == true, !all.contains(where: { QuestOpen.key($0) == QuestOpen.key(t) }) { all.insert(t, at: 0) }
-        let fit = all.filter { t in npcHere(t.end) && (t.questId.flatMap { NavDB.shared.quest($0) }?.items ?? []).contains { $0.count > 0 && (l.n == 0 || l.n >= $0.count) && Fuzzy.similar($0.name, l.name, tolerance: 0.15) } }
-        // 两个任务都对得上：现在导航的优先，否则不猜
-        if let t = target, fit.contains(where: { QuestOpen.key($0) == QuestOpen.key(t) }) { return QuestOpen.key(t) }
-        return fit.count == 1 ? QuestOpen.key(fit[0]) : nil
-    }
-    /// 聊天框出现交任务的提示（得到经验、交出物品），人就在要交的 NPC 那张图、刚说过话：这个任务做完了
-    func questLine(_ raw: String) {
-        if let k = handedIn(raw) { finish(k); return }
-        guard let t = target, t.accepted == true, goal == .end, npcHere(t.end),
-              raw.range(of: "^You (have )?(received|gained) (EXP|experience) ?\\(", options: [.regularExpression, .caseInsensitive]) != nil else { return }
-        finish(QuestOpen.key(t))
-    }
-    /// 程序没开着时交的：刚启动看到的旧聊天里有“交出”、后面没有再得到，等认出地图再核对
-    private var oldLines: [String] = []
-    func startLines(_ raws: [String]) {
-        oldLines = raws.enumerated().filter { i, r in
-            guard let l = HuntLog.lost(r) else { return false }
-            return !raws[(i + 1)...].contains { HuntLog.lost($0) == nil && HuntLog.item(HuntLog.fixItemLine($0))?.name == l.name }
-        }.map(\.element)
-        checkOld()
-    }
-    private func checkOld() {
-        guard mapId != nil, !oldLines.isEmpty else { return }
-        let l = oldLines; oldLines = []
-        for r in l { if let k = handedIn(r) { finish(k) } }
-    }
-
-    /// 正在做问答任务：已接的任务名里有 Quiz 之类的字，要交的 NPC 就在这张图
-    var quizzing: Bool {
-        let all = book.open.map(\.target) + (target.map { [$0] } ?? [])
-        return all.contains { t in
-            npcHere(t.end) && (t.title + " " + (t.questId.flatMap { QuestDB.shared.name($0) } ?? "")).range(of: "quiz|exam|riddle|question|问答|考|测验|谜", options: [.regularExpression, .caseInsensitive]) != nil
-        }
-    }
-
-    // MARK: 顺路一起做
+    // MARK: 接了的任务清单
 
     /// 已接的任务（每个角色一份 quests.json）
     @Published private(set) var book = QuestBook()
-    @Published private(set) var plan: [QuestStop] = []
     private var bookName: String?, bookGuards: [String: ProgressGuard] = [:]
-    private var planBusy = false, planAgain = false
-    /// 只剩清单、没有正在导航的任务时也显示卡片
-    var listOnly: Bool { target == nil && !closed && !book.open.isEmpty && !NavDB.shared.maps.isEmpty }
     private func bookURL(_ n: String) -> URL { dataDir.appendingPathComponent("角色/\(n)/quests.json") }
     /// 认出角色、换角色：换成那个角色的清单
     private func loadBook() {
@@ -724,9 +410,9 @@ final class NavModel: ObservableObject {
         if old != nil, target != nil { setTarget(nil) }
         var b = (try? Data(contentsOf: bookURL(n))).flatMap { try? JSONDecoder().decode(QuestBook.self, from: $0) } ?? QuestBook()
         for o in mine { b.put(o.target, progress: o.progress) }
-        b.prune(); b.clean(); book = b; if target == nil || target?.questId == nil { saveBook() }
-        if target != nil, target?.questId == nil { let u = QuestHelper.unify(progress.filter { QuestHelper.plausible($0.key) }, with: [:]); progress = u.read.filter { !u.drop.contains($0.key) }; applyProgress() }
-        planUpdate(); onQuestChange?()
+        b.prune(); b.clean(); book = b; saveBook()
+        if target != nil { let u = QuestHelper.unify(progress.filter { QuestHelper.plausible($0.key) }, with: [:]); progress = u.read.filter { !u.drop.contains($0.key) }; applyProgress() }
+        onQuestChange?()
     }
     private func saveBook() {
         guard let n = bookName, let d = try? JSONEncoder().encode(book) else { return }
@@ -740,57 +426,31 @@ final class NavModel: ObservableObject {
     private func note(_ t: NavTarget, _ p: [String: [Int]]) {
         let k = QuestOpen.key(t)
         var t = t
-        if t.questId == nil {
-            t.giver = QuestTips.npc(text: t.en ?? "", items: p.keys.sorted()) ?? t.giver ?? book[k]?.target.giver
-            // 刚和 NPC 说完话就多了这个任务：是他给的
-            if book[k] == nil, t.giver == nil, !NavDB.shared.hasQuests, let n = lastTalk?(), t.accepted == true { t.giver = n; trace("nav: \(t.title) 是 \(n) 给的") }
-            if target?.title == t.title, target?.giver != t.giver { target?.giver = t.giver }
-        }
+        t.giver = QuestTips.npc(text: t.en ?? "", items: p.keys.sorted()) ?? t.giver ?? book[k]?.target.giver
+        // 刚和 NPC 说完话就多了这个任务：是他给的
+        if book[k] == nil, t.giver == nil, let n = lastTalk?(), t.accepted == true { t.giver = n; trace("nav: \(t.title) 是 \(n) 给的") }
+        if target?.title == t.title, target?.giver != t.giver { target?.giver = t.giver }
         // 没变化的一小时才记一次时间，别一直写盘
         if let o = book[k], o.target == t, o.progress.merging(p, uniquingKeysWith: { _, b in b }) == o.progress, Date().timeIntervalSince(o.seen) < 3600 { return }
         book.put(t, progress: p)
-        saveBook(); planUpdate()
+        saveBook()
     }
     /// 不再做了：交掉、放弃、或用户点 ✕
     func drop(_ key: String) {
         guard book[key] != nil else { return }
         book.remove(key); bookGuards[key] = nil
-        saveBook(); planUpdate(); onQuestChange?()
+        saveBook(); onQuestChange?()
     }
     func finish(_ key: String) {
         trace("nav: 交完了 \(book[key]?.target.title ?? key)")
         if let t = target, QuestOpen.key(t) == key { setTarget(nil) }
         drop(key)
     }
-    /// “已完成”页看到的
-    func completed(_ t: NavTarget) { if t.questId != nil { finish(QuestOpen.key(t)) } }
-    /// 点清单里的一项：换成导航它
-    func choose(_ key: String, _ kind: QuestJob.Kind) {
-        guard let o = book[key] else { return }
-        setTarget(o.target)
-        switch kind { case .mob(let m): goal = .mob(m); case .item(let n), .use(let n): goal = .find(n); case .npc, .level: goal = .end }
-    }
-    /// 找路不算快：放后台算，算着的时候又变了就再算一次
-    private func planUpdate() {
-        guard !planBusy else { planAgain = true; return }
-        let open = book.open, m = mapId
-        guard !open.isEmpty, !NavDB.shared.maps.isEmpty else { if !plan.isEmpty { plan = [] }; return }
-        var found: [String: Int] = [:]
-        for o in open { for i in o.target.questId.flatMap({ NavDB.shared.quest($0) })?.items ?? [] { found[i.name] = foundMap(i.name) } }
-        let known = found, lv = myLevel()
-        planBusy = true
-        Task {
-            let p = await Task.detached(priority: .utility) { QuestPlan.make(open, from: m, found: known, level: lv) }.value
-            planBusy = false
-            if p != plan { plan = p; onQuestChange?() }
-            if planAgain { planAgain = false; planUpdate() }
-        }
-    }
 
-    /// 每 2 秒：截左上角小地图标题那一小块识别（没在导航就不截）
+    /// 每 2 秒：截左上角小地图标题那一小块识别，交给走图记录（室内图收起的一行标题要靠它认）。没在导航就 8 秒一次
+    private var busy = false
     func tick(locator: GameWindowLocator, g: GameWindowInfo, client: OCRClient) async {
-        // 没任务时也隔 8 秒看一眼在哪（组队任务进了关要自动出提示）
-        if !active { guard Date().timeIntervalSince(idleAt) > (MobBook.shared.isEmpty ? 8 : 3) else { return }; idleAt = Date() }
+        if !active { guard Date().timeIntervalSince(idleAt) > 8 else { return }; idleAt = Date() }
         guard !busy else { return }
         busy = true; defer { busy = false }
         let win = g.frameTopLeft.size
@@ -805,153 +465,52 @@ final class NavModel: ObservableObject {
         guard let img = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }),
               let lines = await withTimeout(3, { client.recognize(img) }) else { setNotice(client.notice); return }
         setNotice(nil)
-        var found = NavDB.shared.locate(lines.map(\.text), near: mapId)
-        // 认不出：末尾的 “V” 紧挨着窗口边框会认成 “W”。只截标题文字、处理后再认一次（和采集用的一样）
-        if found == nil, miniRect != nil,
-           let c = MiniMap.titleImage(img, rect: CGRect(x: 44 * 2, y: 22 * 2, width: (m.width - 50) * 2, height: 44 * 2)),
-           let l = await withTimeout(3, { client.recognize(c) }) {
-            found = NavDB.shared.locate(l.map(\.text), near: mapId)
-            if found != nil { trace("nav: 第二次认出 \(l.map(\.text))") }
-        }
-        // 同名的图标题分不清：看小地图上的门和 NPC
-        if let f = found, case let tw = NavDB.shared.twins(f), tw.count > 1, let b = miniRect {
-            let r = CGRect(x: b.minX - 4, y: b.minY - 2, width: b.width + 8, height: 300).intersection(CGRect(origin: .zero, size: win))
-            let ms = tw.compactMap { NavDB.shared.maps[$0] }
-            if let im = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }),
-               let w = await Task.detached(operation: { MiniMap.which(im, scale: 2, of: ms) }).value {
-                if w != f { trace("nav: 同名的图，看小地图是 \(w)") }
-                found = w
-            }
-        }
-        guard let id = found else {
-            misses += 1; pending = nil
-            trace("nav: 没认出地图 \(lines.map(\.text))")
-            onTitle?(lines.map(\.text))
-            if misses >= 3, !mapStale { mapStale = true; updateHint() }
-            return
-        }
-        misses = 0
-        defer { mapSeen = Date() }
-        if mapStale { mapStale = false; updateHint() }
-        guard id != mapId else { pending = nil; return }
-        // 换图要连续两次都这么认才算（第一次认到的直接用）
-        if mapId != nil, pending != id { pending = id; return }
-        pending = nil
-        let left = mapId, was = Date().timeIntervalSince(mapSeen) < 12
-        mapId = id; me = nil; meMisses = 0; tried = []
-        onEnter?(was ? left : nil, id)
-        if was, let l = left, let m = NavDB.shared.maps[l], !m.portals.contains(where: { $0.first.map(Int.init) == id }) { onJump?(l, id) }
-        trace("nav: 在 \(NavDB.shared.mapName(id))")
-        update(); checkOld(); planUpdate()
-    }
-}
-
-/// 采集向导：下一步走哪个门，跳过按钮
-struct GuideCard: View {
-    @ObservedObject var model: NavModel
-    var body: some View {
-        WidgetCard(title: "导航采集") {
-            Text(model.mapId.map { "现在在 " + NavDB.shared.mapName($0) + (model.guide.map { $0.key != nil ? "，这张图还差 \($0.left) 项" : "" } ?? "") } ?? "没认出当前地图，正在重试（小地图要展开）").font(.system(size: 10)).foregroundStyle(Color.mSub).lineLimit(1)
-            if let g = model.guide {
-                Text(g.title).font(.system(size: 12, weight: .bold)).fixedSize(horizontal: false, vertical: true)
-                if let s = g.route.steps.first, g.key == nil { Text("1. " + s).font(.system(size: 11)).foregroundStyle(Color.mSub).fixedSize(horizontal: false, vertical: true) }
-                HStack(spacing: 8) {
-                    if let k = g.key { Button("跳过这个") { model.collect?.skip(k) } }
-                    Button("跳过「\(NavDB.shared.maps[g.goalMap]?.name ?? "")」") { model.skipGuideMap(g.goalMap) }.lineLimit(1)
-                }.buttonStyle(.plain).font(.system(size: 10, weight: .bold)).foregroundStyle(Color(nsColor: Maple.warn))
-            } else if model.mapId != nil { Text("从这里走得到的都采好了（要坐船的先自己坐过去）").font(.system(size: 11)) }
-        }
-        .overlay(alignment: .topTrailing) {
-            Button { model.guideOn = false } label: {
-                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white).frame(width: 22, height: MapleCardView.strip).contentShape(Rectangle())
-            }.buttonStyle(.plain).help("关闭导航采集，回到任务助手")
-        }
-        .padding(.horizontal, 8).padding(.top, 5)
+        onTitle?(lines.map(\.text))
     }
 }
 
 struct NavOrGuide: View {
     @ObservedObject var model: NavModel
     var tight = false, smallMobs = false
-    var body: some View { if model.guideOn, model.choices.isEmpty { GuideCard(model: model) } else { NavCard(model: model, tight: tight, smallMobs: smallMobs) } }
+    var body: some View { NavCard(model: model, tight: tight, smallMobs: smallMobs) }
 }
 
-/// 这张图里任务要打的怪：图、名字、等级、血量、刷新点；点一下箭头带路。放在任务助手卡里面
+/// 这张图见过的怪（打怪时的名牌、追踪框涨了），任务要打的在前；等级没看到就用怪物资料里的
 struct MobRows: View {
     @ObservedObject var model: NavModel
-    /// 面板放不下：只排一行小图
+    /// 面板放不下：少列几个
     var small = false
-    @MainActor static var cache: [String: NSImage] = [:]
-    @MainActor private static func image(_ n: String) -> NSImage? {
-        if let i = cache[n] { return i }
-        guard let d = MobBook.shared.info(n)?.png, let i = NSImage(data: d) else { return nil }
-        if let r = i.representations.first { i.size = NSSize(width: r.pixelsWide, height: r.pixelsHigh) }
-        cache[n] = i
-        return i
-    }
-    @ViewBuilder private func icon(_ n: String, _ side: CGFloat) -> some View {
-        Group {
-            if let i = Self.image(n) {
-                // 小怪按原大小，大怪缩小放进格子
-                if i.size.width <= side, i.size.height <= side { Image(nsImage: i).interpolation(.none) }
-                else { Image(nsImage: i).resizable().aspectRatio(contentMode: .fit) }
-            } else { Text("?").font(.system(size: 11)).foregroundStyle(Color.mSub) }
-        }.frame(width: side, height: side)
-    }
     var body: some View {
-        let list = model.mobsHere
-        if MobBook.shared.isEmpty, !model.seenHere.isEmpty { seen(model.seenHere) }
-        if !list.isEmpty {
-            Text("这张图要打的" + (model.mapStale ? "（上次认出的图）" : "")).font(.system(size: 10)).foregroundStyle(Color.mSub)
-            if !small, list.count <= 5 { ForEach(list, id: \.name) { row($0.name, $0.n) } } else { strip(list) }
+        if !model.seenHere.isEmpty {
+            let all = model.seenHere.sorted { (model.taskMob($0.name).map { $0.done ? 1 : 0 } ?? 2, $0.lv ?? 999, $0.name) < (model.taskMob($1.name).map { $0.done ? 1 : 0 } ?? 2, $1.lv ?? 999, $1.name) }
+            Text("这张图见过的怪" + (small ? "" : "（打怪时看到名字就记下）")).font(.system(size: 10)).foregroundStyle(Color.mSub)
+            FlowChips(items: all.prefix(small ? 6 : 12).map { m in
+                let t = model.taskMob(m.name)
+                let zh = QuestTips.mobZh(m.name).map { "\($0) " } ?? ""
+                return (zh + m.name + ((m.lv ?? MobIndex.info(m.name)?.lv).map { " Lv.\($0)" } ?? "") + (t.map { " · " + $0.text } ?? ""), t.map { $0.done ? Color(nsColor: Maple.done) : Color(nsColor: Maple.warn) } ?? Color.mText)
+            })
         }
     }
-    /// 公开版：自己在这张图见过的怪（打怪时的名牌、追踪框涨了），任务要打的在前
-    @ViewBuilder private func seen(_ l: [NavModel.SeenMob]) -> some View {
-        let all = l.sorted { (model.taskMob($0.name).map { $0.done ? 1 : 0 } ?? 2, $0.lv ?? 999, $0.name) < (model.taskMob($1.name).map { $0.done ? 1 : 0 } ?? 2, $1.lv ?? 999, $1.name) }
-        Text("这张图见过的怪" + (small ? "" : "（打怪时看到名字就记下）")).font(.system(size: 10)).foregroundStyle(Color.mSub)
-        FlowChips(items: all.prefix(small ? 6 : 12).map { m in
-            let t = model.taskMob(m.name)
-            let zh = QuestTips.mobZh(m.name).map { "\($0) " } ?? ""
-            return (zh + m.name + (m.lv.map { " Lv.\($0)" } ?? "") + (t.map { " · " + $0.text } ?? ""), t.map { $0.done ? Color(nsColor: Maple.done) : Color(nsColor: Maple.warn) } ?? Color.mText)
-        })
-    }
-    private func detail(_ n: String, _ k: Int) -> String {
-        let i = MobBook.shared.info(n)
-        return ([i?.lv.map { "Lv.\($0)" }, i?.hp.map { "血 \($0)" }, i?.exp.map { "经验 \($0)" }, "\(k) 处"] as [String?]).compactMap { $0 }.joined(separator: " · ")
-    }
-    private func row(_ n: String, _ k: Int) -> some View {
-        let on = model.mobFocus == n, t = model.mobTask(n)
-        return Button { model.focus(n) } label: {
-            HStack(spacing: 6) {
-                icon(n, 30)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 5) {
-                        Text(NavDB.shared.mobName(n)).font(.system(size: 11, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
-                        if let t { Text(t.text).font(.system(size: 10, weight: .bold)).foregroundStyle(Color(nsColor: t.done ? Maple.done : Maple.warn)).lineLimit(1).fixedSize() }
-                    }
-                    Text(detail(n, k)).font(.system(size: 10)).foregroundStyle(Color.mSub).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 0)
-                Text(on ? "取消" : "带路 ▸").font(.system(size: 10, weight: .bold)).foregroundStyle(on ? .white : Color(nsColor: Maple.strip)).fixedSize()
-                    .padding(.horizontal, 5).frame(height: 16).background(RoundedRectangle(cornerRadius: 4).fill(on ? Color(nsColor: Maple.warn) : Color.black.opacity(0.06)))
-            }.contentShape(Rectangle())
-        }.buttonStyle(.plain)
-    }
-    /// 种类多、地方不够：小图 + 等级，鼠标停着看名字
-    private func strip(_ list: [(name: String, n: Int)]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 38, maximum: 46), spacing: 4)], alignment: .leading, spacing: 4) {
-            ForEach(list, id: \.name) { m in
-                let t = model.mobTask(m.name)
-                Button { model.focus(m.name) } label: {
-                    VStack(spacing: 0) {
-                        icon(m.name, 28)
-                        Text(MobBook.shared.info(m.name)?.lv.map { "Lv.\($0)" } ?? "").font(.system(size: 9)).foregroundStyle(t.map { Color(nsColor: $0.done ? Maple.done : Maple.warn) } ?? Color.mSub)
-                    }.frame(maxWidth: .infinity)
-                        .background(RoundedRectangle(cornerRadius: 4).fill(model.mobFocus == m.name ? Color(nsColor: Maple.warn).opacity(0.25) : Color.black.opacity(0.04)))
-                }.buttonStyle(.plain).help(NavDB.shared.mobName(m.name) + "：" + detail(m.name, m.n) + (t.map { " · " + $0.text } ?? "") + "。点一下箭头带路")
-            }
+}
+
+/// 一排放不下就换到下一行（按原来大小排，不缩字）
+struct Wrap: Layout {
+    var spacing: CGFloat = 6, line: CGFloat = 4
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [(CGPoint, CGSize)] {
+        var out: [(CGPoint, CGSize)] = [], x: CGFloat = 0, y: CGFloat = 0, h: CGFloat = 0
+        for v in subviews {
+            var z = v.sizeThatFits(.unspecified); z.width = min(z.width, width)
+            if x > 0, x + z.width > width { x = 0; y += h + line; h = 0 }
+            out.append((CGPoint(x: x, y: y), z)); x += z.width + spacing; h = max(h, z.height)
         }
+        return out
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let r = rows(proposal.width ?? .infinity, subviews)
+        return CGSize(width: r.map { $0.0.x + $0.1.width }.max() ?? 0, height: r.map { $0.0.y + $0.1.height }.max() ?? 0)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (v, r) in zip(subviews, rows(b.width, subviews)) { v.place(at: CGPoint(x: b.minX + r.0.x, y: b.minY + r.0.y), proposal: ProposedViewSize(r.1)) }
     }
 }
 
@@ -1000,55 +559,17 @@ struct StageCard: View {
     }
 }
 
-/// 顺路一起做：平时一行，点开按站列出来；点一项就导航它
-struct PlanList: View {
-    @ObservedObject var model: NavModel
-    @AppStorage("planOpen") private var planOpen = false
-    var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(Array(model.plan.enumerated()), id: \.offset) { i, s in stop(i, s) }
-                ForEach(model.book.open, id: \.key) { o in
-                    HStack(spacing: 4) {
-                        Text(o.target.title).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Button { model.drop(o.key) } label: { Text("✕").frame(width: 16).contentShape(Rectangle()) }.buttonStyle(.plain).help("不做了、已经交了：从清单去掉")
-                    }.font(.system(size: 10)).foregroundStyle(Color.mSub)
-                }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }.frame(maxHeight: 150).fixedSize(horizontal: false, vertical: true)
-    }
-    @ViewBuilder private func stop(_ i: Int, _ s: QuestStop) -> some View {
-        Text("\(i + 1). " + (s.map.map { NavDB.shared.mapName($0) + (s.hops == 0 ? "（就在这里）" : " · 走 \(s.hops) 张图") } ?? (s.jobs.allSatisfy { if case .level = $0.kind { true } else { false } } ? "等级到了再去" : model.mapId == nil ? "认出地图后排先后" : "没有路线资料")))
-            .font(.system(size: 11, weight: .bold)).foregroundStyle(Color.mText).lineLimit(1)
-        ForEach(s.jobs, id: \.self) { j in
-            Button { if let p = j.parts.first { model.choose(p.key, j.kind); planOpen = false } } label: {
-                (Text(j.text).foregroundStyle(Color(nsColor: Maple.warn)) + Text("：" + j.parts.map { $0.title + ($0.note.isEmpty ? "" : " " + $0.note) }.joined(separator: "、")).foregroundStyle(Color.mText))
-                    .font(.system(size: 11)).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 12).contentShape(Rectangle())
-            }.buttonStyle(.plain).help("点一下，箭头带路")
-        }
-    }
-}
-
 struct NavCard: View {
     @ObservedObject var model: NavModel
     /// 面板放不下：步骤只留两行，去掉次要的几行
     var tight = false
     var smallMobs = false
-    @AppStorage("navArrow") private var arrowOn = true
-    @AppStorage("planOpen") private var planOpen = false
-    /// 标题条右边：顺路 / 回到任务 的切换按钮（和“店铺聊天”一样），再加关闭
-    private func bar(_ title: String) -> some View {
-        HStack(spacing: 4) {
-            if model.book.open.count > 1, !NavDB.shared.maps.isEmpty {
-                Button { planOpen.toggle() } label: { Text(title) }.buttonStyle(MapleButtonStyle()).help(planOpen ? "回到正在做的任务" : "几个任务怎么顺路一起做")
-            }
-            Button { model.close() } label: {
-                Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 22, height: MapleCardView.strip).contentShape(Rectangle())
-            }.buttonStyle(.plain).help("结束导航")
-        }.frame(height: MapleCardView.strip)
+    /// 标题条右边的关闭
+    private var bar: some View {
+        Button { model.close() } label: {
+            Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 22, height: MapleCardView.strip).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("结束导航").frame(height: MapleCardView.strip)
     }
     var body: some View {
         if !model.choices.isEmpty {
@@ -1063,18 +584,14 @@ struct NavCard: View {
             .padding(.horizontal, 8).padding(.top, 5)
         } else if let g = model.stage {
             StageCard(model: model, guide: g)
-        } else if model.target != nil, planOpen, !NavDB.shared.maps.isEmpty, model.book.open.count > 1 {
-            WidgetCard(title: "任务助手 · 顺路一起做") { PlanList(model: model); MobRows(model: model, small: true) }
-                .overlay(alignment: .topTrailing) { bar("回到任务") }
-                .padding(.horizontal, 8).padding(.top, 5)
         } else if let q = model.target {
             WidgetCard(title: "任务助手 · \(model.tipTitle ?? q.title)") {
-                HStack(spacing: 6) {
+                // 放不下就换行（按钮多了会挤成“已接 ✓ Chief…”）
+                Wrap {
                     // 三步：接 → 收集 / 打怪 → 交。每步灰 = 没开始、橙 = 进行中、绿 = 完成
-                    if let n = q.start { pick((q.accepted == true ? "已接 ✓ " : "去接 ") + NavDB.shared.npcName(n), .start, model.startState) }
-                    if q.start == nil, q.questId == nil, let n = model.fromNpc { pick((q.accepted == true ? "已接 ✓ " : "去接 ") + n, .start, q.accepted == true ? .done : .doing) }
+                    if let n = model.fromNpc { pick((q.accepted == true ? "已接 ✓ " : "去接 ") + n, .start, q.accepted == true ? .done : .doing) }
                     // 不知道是谁给的，也要让人看出已经接了
-                    else if q.start == nil, q.questId == nil, q.accepted == true { pick("已接 ✓", .start, .done) }
+                    else if q.accepted == true { pick("已接 ✓", .start, .done) }
                     // 只列还没够的（够了的在下面“要完成”里是绿的）；全够了只剩一个绿勾
                     ForEach(q.mobs.filter { !model.mobDone($0) || model.goal == .mob($0) && !model.ready }, id: \.self) { m in
                         pick((q.mobGuess ? "打 \(m)？" : "打 \(m)") + model.progressText(m), .mob(m), model.mobState(m)) }
@@ -1084,117 +601,61 @@ struct NavCard: View {
                     ForEach(model.doneItems, id: \.self) { n in pick("找 " + model.name(n) + " ✓", .find(n), .done) }
                     ForEach(model.unknownItems.filter { model.tipMob($0) == nil }, id: \.self) { n in
                         pick(model.useUp(n) ? "用掉 " + model.name(n) : "找 " + model.name(n) + model.countText(n), .find(n), .doing) }
-                    if model.ready {
+                    // 有“可以交了”按钮时不再单独写“东西齐了”（重复）
+                    if model.ready, model.endNpc == nil {
                         Text("东西齐了 ✓").font(.system(size: 10, weight: .bold)).foregroundStyle(NavModel.State.done.color).lineLimit(1)
                     }
-                    if let n = q.end { pick((q.start == nil ? "去找 " : model.lackLevel != nil && q.accepted == true ? "\(model.lackLevel!) 级后交 " : model.ready ? "可以交了 " : "去交 ") + NavDB.shared.npcName(n), .end, model.ready ? .doing : .todo) }
-                    if q.end == nil, q.questId == nil, let n = model.endNpc { pick((model.ready && !model.progress.isEmpty ? "可以交了 " : "去交 ") + n, .end, model.ready && !model.progress.isEmpty ? .doing : .todo) }
-                    Spacer(minLength: 0)
+                    // 能交 → “可以交了”；资料里没写要做什么 → “去找”（推出来的带 ？）；其余 “去交”
+                    if let n = model.endNpc {
+                        let r = model.readyTri, sure = model.turnIn?.sure != false
+                        pick((r == .yes ? "可以交了 " : model.stepsKnown ? "去交 " : "去找 ") + n + (sure ? "" : "？"), .end, r == .yes || !model.stepsKnown ? .doing : .todo)
+                    }
                 }
-                if q.questId == nil, !tight, let s = model.walkHere?() { Text("现在在 " + s).font(.system(size: 10)).foregroundStyle(Color.mSub).lineLimit(1) }
-                if NavDB.shared.maps.isEmpty, model.walkGoal == nil, !model.walkUnknown.isEmpty {
+                if !tight, let s = model.walkHere?() { Text("现在在 " + s).font(.system(size: 10)).foregroundStyle(Color.mSub).lineLimit(1) }
+                if model.walkGoal == nil, !model.walkUnknown.isEmpty {
                     Text("任务里提到、还没去过或没见过：" + model.walkUnknown.joined(separator: "、")).font(.system(size: 10)).foregroundStyle(Color.mSub).lineLimit(2)
                 }
-                if !tight || model.mapStale || model.mapId == nil { HStack(spacing: 4) {
-                    if !NavDB.shared.maps.isEmpty, !tight || model.mapStale || model.mapId == nil { Text(here).font(.system(size: 10)).foregroundStyle(model.mapStale ? Color(nsColor: Maple.warn) : Color.mSub).lineLimit(1).truncationMode(.tail) }
-                } }
                 // 挤的时候：步骤和上面的按钮重复，有目的地就不写
                 if model.stepwise { ForEach(Array(model.stepLines.enumerated()), id: \.offset) { _, l in Text(l.0).font(.system(size: 11)).foregroundStyle(l.1 == .todo ? Color.mText : l.1.color).fixedSize(horizontal: false, vertical: true) } }
-                else if !tight || destination == nil { howTo(q).font(.system(size: 11)).lineLimit(tight ? 2 : 5).fixedSize(horizontal: false, vertical: true) }
-                if q.questId == nil, let s = model.tipDest { Text(s).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.mText).lineLimit(2) }
-                if let id = q.questId, let s = QuestTips.quest(id) { Text("要点：" + s).font(.system(size: 11)).foregroundStyle(Color.mText).fixedSize(horizontal: false, vertical: true) }
-                if q.questId == nil, let s = model.stepwise ? model.stepTip : model.tip, !s.isEmpty { Text("经验：" + s).font(.system(size: 11)).foregroundStyle(Color.mText).fixedSize(horizontal: false, vertical: true) }
+                else if !tight || model.tipDest == nil { howTo(q).font(.system(size: 11)).lineLimit(tight ? 2 : 5).fixedSize(horizontal: false, vertical: true) }
+                if let s = model.tipDest { Text(s).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.mText).lineLimit(2) }
+                if let s = model.stepwise ? model.stepTip : model.tip, !s.isEmpty { Text("经验：" + s).font(.system(size: 11)).foregroundStyle(Color.mText).fixedSize(horizontal: false, vertical: true) }
                 if !tight, model.tip == nil, !model.stepwise, let b = q.brief { Text("大意：" + b).font(.system(size: 10)).foregroundStyle(Color.mSub).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
                 if let n = model.waitLevel {
                     Text("先升到 \(n) 级，再去").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(nsColor: Maple.warn))
-                } else if let d = destination {
-                    Text(d).font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.mText).lineLimit(2)
                 }
                 if !tight, let s = model.shortcut {
                     Text("更快：" + s).font(.system(size: 11)).foregroundStyle(Color(nsColor: Maple.warn)).fixedSize(horizontal: false, vertical: true)
                 }
-                if model.route != nil, let s = model.sourceNote { Text("怎么弄到：" + s).font(.system(size: 11)).foregroundStyle(Color.mText).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
-                if let r = model.route {
-                    // 怎么走看游戏画面上的箭头，这里只写目的地（用户定，省高度）；到了那张图写一句。箭头关了才写下一步
-                    if r.arrived || !arrowOn, model.waitLevel == nil, let st = r.steps.first {
-                        Text(st).font(.system(size: 12, weight: .bold)).foregroundStyle(Color.mText).fixedSize(horizontal: false, vertical: true)
-                    }
-                } else if let s = model.missing {
-                    Text(s).font(.system(size: 11)).foregroundStyle(Color.mSub)
-                } else if let n = model.npc {
-                    Text(noRoute(n)).font(.system(size: 11)).foregroundStyle(Color.mSub).fixedSize(horizontal: false, vertical: true)
-                } else if !NavDB.shared.maps.isEmpty {
-                    Text(model.mapId == nil ? "认出当前地图后显示路线" : "没有路线资料").font(.system(size: 11)).foregroundStyle(Color.mSub)
-                }
                 MobRows(model: model, small: smallMobs)
             }
-            .overlay(alignment: .topTrailing) { bar("顺路 \(model.book.open.count)") }
+            .overlay(alignment: .topTrailing) { bar }
             .padding(.horizontal, 8).padding(.top, 5)
-        } else if model.listOnly {
-            WidgetCard(title: "任务助手") { PlanList(model: model); MobRows(model: model, small: smallMobs) }
-                .overlay(alignment: .topTrailing) {
-                    Button { model.close() } label: {
-                        Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                            .frame(width: 22, height: MapleCardView.strip).contentShape(Rectangle())
-                    }.buttonStyle(.plain).help("收起")
-                }
-                .padding(.horizontal, 8).padding(.top, 5)
         }
     }
-    /// 目的地写在最前面：不想走路的可以自己坐车、用回城卷过去
-    private var destination: String? {
-        let db = NavDB.shared
-        if let r = model.route {
-            guard !r.arrived else { return nil }
-            let place = "「\(db.mapName(r.goalMap))」"
-            let who: String
-            if case .mob(let m) = model.goal { who = "\(db.mobName(m)) 在\(place)" } else if case .find(let n) = model.goal { who = "\(db.itemName(n)) 在\(place)\(model.sourceNote != nil ? "找" : model.bought(n) ? "的店里买" : "捡到过")" } else if let n = model.npc { who = "\(db.npcName(n)) 在\(place)的\(r.goalSide)" } else { return nil }
-            return "目的地：\(who)，走路 \(r.hops) 张图"
-        }
-        return nil
-    }
-    private var here: String {
-        guard let m = model.mapId else { return model.ocrNotice ?? "没认出当前地图，请展开左上角小地图" }
-        return (model.mapStale ? "上次在 " : "现在在 ") + NavDB.shared.mapName(m)
-    }
+    /// 怪的等级（怪物全量里有的）：“（14 级）”
+    private func lvTag(_ n: String) -> String { MobIndex.info(n).map { "（\($0.lv) 级）" } ?? "" }
     /// 用自己的话写怎么完成：接 → 打怪、收集（带进度）→ 交。做完的绿色打 ✓
     private func howTo(_ t: NavTarget) -> Text {
-        let db = NavDB.shared, q = t.questId.flatMap { db.quest($0) }
         var steps: [[(String, NavModel.State)]] = []
-        if let s = t.start, t.accepted != true { steps.append([("找 \(db.npcName(s)) 接任务", model.startState)]) }
-        if t.questId == nil, t.accepted != true {
-            if let w = model.fromText { steps.append([("找 \(w) 接任务", .doing)]) }
-        }
-        func amount(_ n: String, _ need: Int, _ unit: String) -> String {
+        if t.accepted != true, let w = model.fromText { steps.append([("找 \(w) 接任务", .doing)]) }
+        func amount(_ n: String) -> String {
             if model.itemState(n) == .done { return " ✓" }
-            return model.progress[n].map { " \($0[0])/\($0[1])" } ?? (need > 0 ? " \(need) \(unit)" : "")
+            return model.progress[n].map { " \($0[0])/\($0[1])" } ?? ""
         }
         var todo: [(String, NavModel.State)] = []
-        for m in q?.mobs ?? [] { todo.append(("打 \(db.mobName(m.name))\(amount(m.name, m.count, "只"))", model.itemState(m.name))) }
-        for i in q?.items ?? [] {
-            if i.count == 0 {
-                todo.append(("把 \(db.itemName(i.name)) 用掉" + (model.itemState(i.name) == .done ? " ✓" : "：打开背包（默认按 I）→ 点 Use 页 → 双击它"), model.itemState(i.name)))
-                continue
-            }
-            let from = db.mob(forObjective: i.name, target: t) ?? (q?.items.count == 1 && q?.mobs.isEmpty == true && t.mobs.count == 1 ? t.mobs[0] : nil)
-            todo.append(("收集 \(db.itemName(i.name))\(amount(i.name, i.count, "个"))" + (from.map { "（打 \(db.mobName($0))\(t.mobGuess ? "，推测" : "")）" } ?? ""), model.itemState(i.name)))
+        // 先打怪、再收集（打谁掉）。是不是怪：怪物资料（Monsters.json）里有，或有中文译名
+        let all = model.progress.keys.sorted()
+        func isMob(_ n: String) -> Bool { QuestTips.mobZh(n) != nil || MobIndex.isMob(n) }
+        for n in all where isMob(n) { todo.append(("打 \(model.name(n))\(lvTag(n))\(amount(n))", model.itemState(n))) }
+        for n in all where !isMob(n) {
+            let m = model.tipMob(n)
+            todo.append(("收集 \(model.name(n))\(amount(n))" + (m.map { "（打 \(model.name($0))）" } ?? ""), model.itemState(n)))
         }
-        if todo.isEmpty {
-            // 先打怪、再收集（打谁掉），和有资料时一样
-            let all = model.progress.keys.sorted()
-            for n in all where t.questId == nil && QuestTips.mobZh(n) != nil { todo.append(("打 \(model.name(n))\(amount(n, 0, ""))", model.itemState(n))) }
-            for n in all where t.questId != nil || QuestTips.mobZh(n) == nil {
-                let m = t.questId == nil ? model.tipMob(n) : nil
-                todo.append(((t.questId == nil ? "收集 " : "完成 ") + "\(model.name(n))\(amount(n, 0, ""))" + (m.map { "（打 \(model.name($0))）" } ?? ""), model.itemState(n)))
-            }
-        }
-        if todo.isEmpty { for m in t.mobs { todo.append(("打 \(db.mobName(m))\(t.mobGuess ? "（推测）" : "")", model.mobState(m))) } }
+        if todo.isEmpty { for m in t.mobs { todo.append(("打 \(model.name(m))\(lvTag(m))\(t.mobGuess ? "（推测）" : "")", model.mobState(m))) } }
         if !todo.isEmpty { steps.append(todo) }
         if let n = model.lackLevel, let me = model.myLevel() { steps.insert([("升到 \(n) 级\(t.accepted == true ? "" : "才能接")（现在 \(me) 级）", .doing)], at: t.accepted == true ? steps.count : 0) }
-        let end = t.end.map { db.npcName($0) }
-        if todo.isEmpty, let e = end { steps.append([("\(t.accepted == true && model.lackLevel != nil ? "到了再找" : "找") \(e) 说话", .todo)]) }
-        else if let e = end { steps.append([("回去找 \(e) 交任务", model.ready ? .doing : .todo)]) }
-        else if !todo.isEmpty { steps.append([("回去找 \(model.endNpc ?? "给任务的 NPC") 交任务", model.ready ? .doing : .todo)]) }
+        if !todo.isEmpty { steps.append([("回去找 \(model.endNpc ?? "给任务的 NPC") 交任务", model.ready ? .doing : .todo)]) }
         if steps.isEmpty { return Text("没看到要打什么、要交什么，看下面的大意").foregroundStyle(Color.mSub) }
         var out = AttributedString()
         for (i, st) in steps.enumerated() {
@@ -1207,11 +668,6 @@ struct NavCard: View {
             }
         }
         return Text(out)
-    }
-    private func noRoute(_ n: Int) -> String {
-        let name = NavDB.shared.npcName(n)
-        guard let m = NavDB.shared.npcMaps(n).first else { return "没有 \(name) 的位置资料" }
-        return model.mapId == nil ? "\(name) 在 \(NavDB.shared.mapName(m))" : "没有走过去的路线资料（可能要坐船或找 NPC 传送）；\(name) 在 \(NavDB.shared.mapName(m))"
     }
     private func pick(_ t: String, _ g: NavModel.Goal, _ state: NavModel.State) -> some View {
         let on = model.goal == g

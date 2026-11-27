@@ -1,5 +1,5 @@
 {
- "_说明": "任务东西怎么弄到，自己的话写的；没核实的写明。没有游戏原文。drops 来自自己玩的记录；notes 的做法对照公开攻略（mapleclassic.wiki、maplestory-classic.com）的事实重写，没抄句子",
+ "_说明": "任务东西怎么弄到，自己的话写的；没核实的写明。没有游戏原文。只放开源资料（OSMS）里没有的：答题答案、组队任务每关怎么过、坐船坐车、特殊任务物品怎么弄、新手提示、自己玩时捡到的东西和谁掉、交任务时才知道的事（要付钱、几级能交、实际交给谁）。怪在哪、怎么走、隐藏门、怪的中文名都用资料里的，这里不再写",
  "items": {
   "Pink Anthurium": {
    "tip": "去 Ellinia 找 Shane，让他送你进忍耐之林（跳跳图），在里面采带小粉花的草，回 Sleepywood 交",
@@ -888,100 +888,8 @@
     "start": "8 级能接",
     "end": "到 10 级才能交"
    }
-  },
-  {
-   "keys": [
-    "Olaf's First Training"
-   ],
-   "npc": "Olaf",
-   "need": [
-    "Stump",
-    "Slime"
-   ],
-   "text": "",
-   "town": "Lith Harbor",
-   "title": "Olaf 的第一次训练",
-   "parts": {}
-  },
-  {
-   "keys": [
-    "Olaf's Second Training"
-   ],
-   "npc": "Olaf",
-   "need": [
-    "Pig",
-    "Orange Mushroom"
-   ],
-   "text": "",
-   "town": "Lith Harbor",
-   "title": "Olaf 的第二次训练",
-   "parts": {}
-  },
-  {
-   "keys": [
-    "Teo's Weird Hobby"
-   ],
-   "npc": "Teo",
-   "need": [
-    "Slime",
-    "Slime Bubble"
-   ],
-   "text": "",
-   "town": "Lith Harbor",
-   "title": "Teo 的怪爱好",
-   "parts": {}
   }
  ],
- "spots": {
-  "Pig": [
-   "The Pig Beach"
-  ],
-  "Leather": [
-   "The Pig Beach"
-  ],
-  "Ribbon Pig": [
-   "L Forest I"
-  ],
-  "Pig's Ribbon": [
-   "L Forest I"
-  ],
-  "Orange Mushroom": [
-   "Caution Falling Down"
-  ],
-  "Orange Mushroom Cap": [
-   "Caution Falling Down"
-  ],
-  "Octopus": [
-   "Caution Falling Down"
-  ],
-  "Octopus Leg": [
-   "Caution Falling Down"
-  ],
-  "Tree Branch": [
-   "The Tree That Grew II"
-  ],
-  "Stump": [
-   "The Tree That Grew II"
-  ],
-  "Squishy Liquid": [
-   "The Tree That Grew II",
-   "Henesys Hunting Ground III"
-  ],
-  "Slime": [
-   "The Tree That Grew II",
-   "Henesys Hunting Ground III"
-  ],
-  "Slime Bubble": [
-   "Henesys Hunting Ground III",
-   "The Tree That Grew II"
-  ],
-  "Evil Eye": [
-   "Ant Tunnel Park"
-  ],
-  "Evil Eye Tail": [
-   "Ant Tunnel Park"
-  ]
- },
  "from": {
   "Pig's Ribbon": "Ribbon Pig",
   "Orange Mushroom Cap": "Orange Mushroom",
@@ -991,44 +899,5 @@
   "Squishy Liquid": "Slime",
   "Slime Bubble": "Slime",
   "Evil Eye Tail": "Evil Eye"
- },
- "mobs": {
-  "Ribbon Pig": "蝴蝶结猪",
-  "Orange Mushroom": "橙蘑菇",
-  "Pig": "猪猪",
-  "Octopus": "章鱼怪",
-  "Stump": "木妖",
-  "Slime": "绿水灵",
-  "Evil Eye": "风独眼兽"
- },
- "ways": {
-  "L Forest I": [
-   "Kerning City",
-   "Kerning City Construction Site"
-  ],
-  "The Pig Beach": [
-   "Kerning City",
-   "Kerning City Construction Site",
-   "L Forest I",
-   "L Forest II",
-   "L Forest III",
-   "Kerning City Middle Forest I",
-   "3-Way Road-Split"
-  ],
-  "The Tree That Grew II": [
-   "Ellinia",
-   "The Field Up North of Ellinia",
-   "The Tree That Grew I"
-  ],
-  "Henesys Hunting Ground III": [
-   "Henesys",
-   "Henesys Hunting Ground I",
-   "Henesys Hunting Ground II"
-  ]
- },
- "hidden": [
-  "The Pig Beach",
-  "The Tree That Grew II",
-  "Henesys Hunting Ground III"
- ]
+ }
 }

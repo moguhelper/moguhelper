@@ -167,14 +167,6 @@ final class SidePanel: NSObject {
         scroll.reflectScrolledClipView(scroll.contentView)
     }
 
-    /// 聊天翻译关着时，面板里只放角色、经验、任务（聊天卡片收起）
-    func setChatVisible(_ on: Bool) {
-        for v in [chatCard, scroll, shopButton] as [NSView] { v.isHidden = !on }
-        selectButton.isHidden = !on || shopOn
-        statusLabel.isHidden = !on || statusLabel.stringValue.isEmpty
-        chatTitle.isHidden = !on
-        updateBudget()
-    }
 
     /// 顶部放一块内容（nil 就收起）
     func setHeader(_ v: NSView?) {

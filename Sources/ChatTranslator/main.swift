@@ -52,11 +52,9 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var statusLine = NSMenuItem(title: "正在寻找游戏窗口…", action: nil, keyEquivalent: "")
     private var memoryItem = NSMenuItem(title: "内存占用 —", action: nil, keyEquivalent: "")
     private var history: [Entry] = []
-    private let historyLimit = 200
     private var lastFingerprint: [UInt8] = []
     private var busy = false
     private var missCount = 0
-    private var emptyFrames = 0
     // 物品说明框翻译
     private let tipPanels = [TooltipPanel(), TooltipPanel()]
     /// 原地替换模式：说明框里逐行盖上中文（装备图标、边框、灰色字露出来）
@@ -64,8 +62,6 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var tipPieceCache: [Int: [TooltipPiece]] = [:]
     private var tipCache: [Int: TooltipZh] = [:]
     private var tipMisses = 0
-    private var lastTipRects: [CGRect] = []        // 上次识别过的说明框位置（截图像素）
-    private var lastTipShown: [TooltipZh] = []
     private var lastTipMouse = NSPoint(x: -9999, y: -9999)   // 上次显示说明框翻译时的鼠标位置
     /// 锁定后第一次确认时截到的细条，之后拿来比较（框在不在）
     private var tipRefStrips: [CGImage?] = []
@@ -125,12 +121,6 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { GameData.launched() }
-        if dataMoved {
-            let a = NSAlert(); a.messageText = "导入的游戏资料有问题，已停用"
-            a.informativeText = "程序连着两次一打开就关了，先不用导入的资料。文件挪到了数据文件夹的“游戏资料-停用”。"
-            NSApp.activate(ignoringOtherApps: true); a.runModal()
-        }
         do { glossary = try Glossary.load() } catch { fatalError("词表加载失败：\(error)") }
         OCRClient.customWords = glossary.customWords
         translator = ChatTranslator(glossary: glossary)
@@ -187,26 +177,11 @@ final class AppController: NSObject, NSApplicationDelegate {
         Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.tooltipTick() }
         }
-        nav.collect = mapCollect
         nav.myLevel = { [weak self] in self?.expMonitor.model.level }
         nav.playerName = { [weak self] in self?.expMonitor.model.name ?? "" }
         nav.client = hoverClient
-        expMonitor.onShop = { [weak self] in self?.nav.shopSells($0) }
         termSource.resume()
-        expMonitor.mapNow = { [weak self] in self?.nav.mapId }
-        loadRides()
-        nav.onJump = { [weak self] from, to in
-            // 和 NPC 说完话就换了地方：坐车、坐船（回城卷不用说话，不算）
-            if let self, Date().timeIntervalSince(self.npcLastSeen) < 20 { self.expMonitor.rode(); self.learnRide(from, to) }
-        }
         nav.onCounts = { [weak self] in self?.expMonitor.questCounts($0) }
-        nav.huntMap = { [weak self] item in
-            guard let self else { return nil }
-            // 至少捡到 2 个，碰巧捡到别人丢的不算
-            return expMonitor.hunt.maps.filter { ($0.value.drops[item] ?? 0) >= 2 }
-                .sorted { ($0.value.drops[item]!, $1.key) > ($1.value.drops[item]!, $0.key) }
-                .lazy.compactMap { k, _ in self.mapCollect.maps[k].flatMap { NavDB.shared.locate([$0.street, $0.name]) } }.first
-        }
         expMonitor.currentMap = { [weak self] in self.flatMap { $0.collectEnabled ? $0.mapCollect.steadyMap : nil } }
         applyExpHeader()
         nav.onQuestChange = { [weak self] in
@@ -343,29 +318,25 @@ final class AppController: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         huntWindow?.makeKeyAndOrderFront(nil)
     }
-    @objc private func toggleIconMode() { IconStore.shared.screenOnly.toggle(); rebuildMenu() }
-    private var keepWindow: NSWindow?
-    @objc private func showKeep() {
-        if keepWindow == nil {
-            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 500, height: 520), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            w.title = "背包：留还是卖"; w.isReleasedWhenClosed = false; w.center()
-            w.contentView = NSHostingView(rootView: KeepView(exp: expMonitor))
-            keepWindow = w
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        keepWindow?.makeKeyAndOrderFront(nil)
-    }
     // 没有地图资料时带路：自己走过的 + 朋友传的
     private var walkPack: (pack: MoguPack, at: Date)?
     private func walkData() -> MoguPack {
         if let p = walkPack, Date().timeIntervalSince(p.at) < 10 { return p.pack }
         let own = MoguPack(maps: mapCollect.maps, drops: expMonitor.hunt.maps.mapValues { $0.drops }, npcs: mapCollect.met.maps.mapValues { $0.mapValues(\.list) }, mobs: mapCollect.mobs.packed, day: "")
-        let p = MoguPack.merged(own: own, packStore.packs.map(\.pack))
+        // 资料的位置按自己走出来的修正（每张图差多少记日志；变了才写）
+        let packs = packStore.packs.map { pk -> MoguPack in
+            let o = MoguPack.offsets(own: own, data: pk.pack)
+            let line = "上下 \(o.dy.map { String(format: "%.1f", $0) } ?? "没够样本")，单独修正的图 \(o.perMap.count) 张"
+            if line != offsetLog { offsetLog = line; trace("collect: 资料位置修正 \(line)") }
+            return pk.pack.shifted(dy: o.dy, perMap: o.perMap)
+        }
+        let p = MoguPack.merged(own: own, packs)
         walkPack = (p, Date())
         return p
     }
+    private var offsetLog = ""
+    private var walkLog = "", walkHead = "", walkLogAt = Date.distantPast
     private func walkTick() {
-        guard NavDB.shared.maps.isEmpty else { return }
         nav.refreshSeen()
         let p = walkData()
         if let t = nav.target {
@@ -374,12 +345,24 @@ final class AppController: NSObject, NSApplicationDelegate {
             nav.setWalk(goals: WalkNav.goals(text: text, items: left, pack: p, from: mapCollect.current), unknown: WalkNav.unknown(text: text, pack: p))
         } else { nav.setWalk(goals: [], unknown: []) }
         nav.autoWalk()
-        mapCollect.setReference(packStore.packs.flatMap { $0.pack.maps.map { ($0.key, ($0.value.street, $0.value.name)) } })
+        mapCollect.setReference(packStore.packs.flatMap { $0.pack.maps.map { ($0.key, ($0.value.street, $0.value.name)) } },
+                                widths: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.keys.compactMap { k in pk.pack.width(k).map { (k, $0) } } }, uniquingKeysWith: { a, _ in a }))
         guard let g = nav.walkGoal else { nav.setWalk(shortcut: nil); return }
         let cab = mapCollect.current.flatMap { WalkNav.shortcut(p, from: $0, to: g.map) }
         if cab != nav.shortcut { trace("nav: 出租车 \(cab ?? "不用")") }
         nav.setWalk(shortcut: cab)
-        nav.setWalk(hint: mapCollect.current.flatMap { WalkNav.hint(p, from: $0, goal: g, me: mapCollect.meFx, at: mapCollect.spot) } ?? NavHint(dir: .none, text: mapCollect.current == nil ? "还不知道你在哪，把小地图展开" : "走过的门还连不到那里"))
+        // 要找的 NPC 名牌就在画面里：直接按画面指（大图滚动、位置没对上也准）
+        let who = g.isNpc && g.map == mapCollect.current ? String(g.label.dropFirst(2).split(separator: "（")[0]) : nil
+        let tag = who.flatMap { mapCollect.screenTag($0) }
+        let h = tag.map { WalkNav.screenHint(who!, dx: $0.dx, dy: $0.dy) }
+            ?? mapCollect.current.flatMap { WalkNav.hint(p, from: $0, goal: g, me: mapCollect.meFx, at: mapCollect.spot, viewW: mapCollect.viewW) }
+            ?? NavHint(dir: .none, text: mapCollect.current == nil ? "还不知道你在哪，把小地图展开" : "走过的门还连不到那里")
+        // 带路日志（公开版这条路自己的位置）：方向、话、画面里的名牌、整图位置、画面比例
+        let line = "\(h.dir) \(h.text)｜名牌 \(tag.map { "\(Int($0.dx)),\(Int($0.dy))" } ?? "无")｜整图 \(mapCollect.spot.map { "\($0.x.map { String(Int($0)) } ?? "?"),\($0.y.map { String(Int($0)) } ?? "?")" } ?? "无")｜画面 \(mapCollect.meFx.map { String(format: "%.2f", $0) } ?? "无")/\(Int(mapCollect.viewW))"
+        // 方向、话变了马上记；只是位置在变的，最多 3 秒一行
+        let head = "\(h.dir) \(h.text)"
+        if line != walkLog, head != walkHead || Date().timeIntervalSince(walkLogAt) > 3 { walkLog = line; walkHead = head; walkLogAt = Date(); trace("walk: \(line)") }
+        nav.setWalk(hint: h)
     }
     private var packWindow: NSWindow?
     private lazy var packStore = PackStore()
@@ -401,7 +384,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         if collectWindow == nil {
             let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 480, height: 560), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
             w.title = "走过的地图"; w.isReleasedWhenClosed = false; w.center()
-            w.contentView = NSHostingView(rootView: MapCollectView(model: mapCollect, nav: nav))
+            w.contentView = NSHostingView(rootView: MapCollectView(model: mapCollect))
             collectWindow = w
         }
         NSApp.activate(ignoringOtherApps: true)
@@ -420,7 +403,6 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// 箭头：认自己的位置、显示 / 收起。任务窗口开着时先收起（会压在一起）
     private func arrowTick() async {
         guard navShown || navArrow.movable, arrowEnabled, !paused, !selecting, !gameHidden, let g = locator.current else { navArrow.hide(); return }
-        await nav.positionTick(locator: locator, g: g)
         // 拖动时一直显示
         if !navArrow.movable { guard navShown, arrowEnabled, !paused, !selecting, !gameHidden, nav.hint != nil, questLayout == nil else { navArrow.hide(); return } }
         let live = GameWindowLocator.liveInfo(g.windowID)
@@ -451,9 +433,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         side.setHeader(v)
     }
 
-    func applicationWillTerminate(_ notification: Notification) { GameData.launched(); expMonitor.save() }
-    /// 导入的游戏资料让程序连着打不开，已经挪开
-    var dataMoved = false
+    func applicationWillTerminate(_ notification: Notification) { expMonitor.save() }
     /// 被别的程序关掉（重新打包、关机）也先把最后一分钟的账存好
     private lazy var termSource: DispatchSourceSignal = {
         signal(SIGTERM, SIG_IGN)
@@ -531,13 +511,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         try? FileManager.default.createDirectory(at: LogFile.dir, withIntermediateDirectories: true)
         NSWorkspace.shared.open(LogFile.dir)
     }
-    @objc private func pickNavSeg(_ s: NSSegmentedControl) {
-        navEnabled = s.selectedSegment != 0
-        if s.selectedSegment == 2 { collectEnabled = true }
-        nav.guideOn = s.selectedSegment == 2
-        if !navEnabled { navArrow.movable = false; navArrow.hide() }
-        applyExpHeader(); applyMode(); rebuildMenu()
-    }
     /// 只重填子菜单的内容：主菜单的项不动，开着的子菜单不会被关掉
     private func rebuildMenu() {
         if statusItem.menu == nil { buildTopMenu() }
@@ -573,15 +546,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         // ── 任务和路线。有地图资料才有箭头、导航采集
         m = navMenu
         m.removeAllItems()
-        let hasMaps = !NavDB.shared.maps.isEmpty
-        if hasMaps {
-            let seg = NSSegmentedControl(labels: ["关", "任务助手", "导航采集"], trackingMode: .selectOne, target: self, action: #selector(pickNavSeg(_:)))
-            seg.controlSize = .small
-            seg.selectedSegment = !navEnabled ? 0 : nav.guideOn ? 2 : 1
-            m.addItem(Self.rowItem(title: "模式", control: seg))
-        } else {
-            m.addItem(switchItem("任务助手", on: navEnabled, action: #selector(toggleNavOn)))
-        }
+        m.addItem(switchItem("任务助手", on: navEnabled, action: #selector(toggleNavOn)))
         m.addItem(switchItem("游戏画面上显示箭头", on: arrowEnabled, action: #selector(toggleArrow)))
         m.addItem(switchItem("移动导航条（拖动后再关掉）", on: navArrow.movable, action: #selector(toggleMoveArrow)))
         m.addItem(item("导航条恢复默认位置", #selector(resetArrow)))
@@ -597,7 +562,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         m.addItem(.separator())
         m.addItem(item("每张图的打怪效率和掉落…", #selector(showHunt)))
         m.addItem(item("药水用量和单价…", #selector(showPotions)))
-        if NavDB.shared.hasQuests { m.addItem(item("背包：留还是卖（看任务要不要）…", #selector(showKeep))) }
 
         // ── 设置
         m = setMenu
@@ -606,7 +570,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         // 角色名：显示在侧边面板顶部；NPC 对话、聊天里出现自己的名字时保持英文、不被翻译
         m.addItem(item("当前角色：\(myName.isEmpty ? "识别中" : myName)（认错了点这里改）…", #selector(setMyName)))
         m.addItem(item("权限和翻译包…", #selector(showWelcome)))
-        if ItemIcons.shared.count > 0 { m.addItem(switchItem("图标只从游戏画面取（试普通用户）", on: IconStore.shared.screenOnly, action: #selector(toggleIconMode))) }
         m.addItem(.separator())
         m.addItem(switchItem("记运行日志（只存本机，不记聊天）", on: LogFile.on, action: #selector(toggleLog)))
         m.addItem(item("打开日志文件夹", #selector(openLogs)))
@@ -675,23 +638,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc private func toggleQuest() { questEnabled.toggle(); questReset(); npcReset(); shopReset(); rebuildMenu() }
     /// 关掉之后，正在翻译的那一次别再显示
     private var questStopped: Bool { paused || !questEnabled }
-    // 和谁说完话被送去了哪（myrides.json）：下次箭头就会带你找他
-    private static let ridesURL = dataDir.appendingPathComponent("myrides.json")
-    private var myRides: [[Int]] = []
     private var npcTalk: (name: String, t: Date)?
-    private func loadRides() {
-        myRides = (try? Data(contentsOf: Self.ridesURL)).flatMap { try? JSONDecoder().decode([[Int]].self, from: $0) } ?? []
-        for r in myRides where r.count == 3 { NavDB.shared.addRide(from: r[0], npc: r[1], to: r[2]) }
-    }
-    private func learnRide(_ from: Int, _ to: Int) {
-        // 回城卷、死了也会一下到回城的图：不算
-        guard let n = npcTalk, Date().timeIntervalSince(n.t) < 20, NavDB.shared.maps[from]?.ret != to,
-              let id = NavDB.shared.rider(n.name, in: from), !myRides.contains([from, id, to]) else { return }
-        myRides.append([from, id, to])
-        NavDB.shared.addRide(from: from, npc: id, to: to)
-        if let d = try? JSONEncoder().encode(myRides) { try? d.write(to: Self.ridesURL, options: .atomic) }
-        trace("nav: 记下 找 \(n.name) 去 \(NavDB.shared.mapName(to))")
-    }
     private var npcMissDumps = 0
     private var npcPendingFp = 0
     private var npcFirstSeen = Date.distantPast      // 这个对话框第一次被看到的时间（看出中文用了多久）
@@ -713,7 +660,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var quizAt = Date.distantPast
     private func npcQuiz(_ p: NpcPage) -> Bool {
         if p.tips != nil { quizAt = Date(); return true }
-        return p.options.count < 2 && Date().timeIntervalSince(quizAt) < 300 || nav.quizzing
+        return p.options.count < 2 && Date().timeIntervalSince(quizAt) < 300
     }
     /// 对错有变：存下来，画面缓存重来
     private func npcSave() {
@@ -943,12 +890,12 @@ final class AppController: NSObject, NSApplicationDelegate {
                 // 不在游戏窗口上盖译文（用户定）：认出任务、看进度，怎么完成由任务导航用自己的话写。
                 // 只用这一屏看到的数字，滚动拼接里可能留着旧的
                 let seenObj: [(name: String, count: String)] = QuestDoc.parseContent(cl).objectives.map { (name: ItemNames.clean($0.0), count: $0.1) }
-                var target = NavDB.shared.target(title: doc.title, paragraphs: doc.paragraphs, summary: summary.joined(separator: " "), objectives: seenObj)
-                if target == nil, !doc.title.isEmpty {
-                    // 资料里没有的任务：标题、目标、摘要用系统翻译，只写要做什么
-                    var t = NavTarget(title: await tr.translateQuestName(doc.title), start: nil, end: nil, questId: nil)
+                var target: NavTarget?
+                if !doc.title.isEmpty {
+                    // 标题、目标、摘要用系统翻译；要做什么、交给谁由任务卡和经验判断（QuestFacts）
+                    var t = NavTarget(title: await tr.translateQuestName(doc.title))
                     var zh: [String: String] = [:]
-                    for o in seenObj { zh[o.name] = await tr.objectiveZh(o.name, title: doc.title, context: all.map(\.text)) }
+                    for o in seenObj { zh[o.name] = await tr.objectiveZh(o.name) }
                     t.zh = zh; t.part = seenObj.isEmpty ? (cl.contains { $0.text.range(of: "[0-9Oo]+\\s*/\\s*[0-9]+", options: .regularExpression) != nil } ? nil : NavTarget.talkPart(doc.paragraphs)) : seenObj.map(\.name).sorted().joined(separator: "|"); t.accepted = seenObj.isEmpty ? nil : true; t.giver = TipPlan.starter(summary + doc.paragraphs + all.map(\.text))
                     var d = QuestDoc(); d.title = doc.title; d.paragraphs = summary.isEmpty ? Array(doc.paragraphs.suffix(1)) : summary
                     let b = (await tr.translateQuest(d)).paragraphs.joined(separator: " ")
@@ -959,9 +906,9 @@ final class AppController: NSObject, NSApplicationDelegate {
                 guard questEnabled, !paused else { return }
                 // 页签最准：可接 = 没接，进行中 = 接了；已完成的不导航
                 switch tab {
-                case .available?: let has = target?.start != nil || target?.questId == nil; target?.accepted = false; target?.notStarted = has
+                case .available?: target?.accepted = false; target?.notStarted = true
                 case .inProgress?: target?.accepted = true; target?.notStarted = false
-                case .completed?: if let t = target { nav.completed(t) }; target = nil
+                case .completed?: target = nil
                 case nil: break
                 }
                 if let t = target {
@@ -1050,7 +997,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             }
             return
         }
-        npcTalk?.t = Date(); npcLastSeen = Date(); nav.talkedAt = npcLastSeen; expMonitor.npcAt = npcLastSeen
+        npcTalk?.t = Date(); npcLastSeen = Date(); expMonitor.npcAt = npcLastSeen
         if fp == npcFp {
             npcRect = r
             return
@@ -1151,26 +1098,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// 文字颜色：一块区域里除底色以外出现最多的颜色（选项是蓝字、小标题是橙字、说明是深灰字）
-    static func inkColor(_ img: CGImage, bg: NSColor) -> NSColor? {
-        let w = img.width, h = img.height
-        guard w > 0, h > 0, let b = bg.usingColorSpace(.sRGB) else { return nil }
-        var buf = [UInt8](repeating: 0, count: w * h * 4)
-        guard let ctx = CGContext(data: &buf, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
-        let br = Int(b.redComponent * 255), bgc = Int(b.greenComponent * 255), bb = Int(b.blueComponent * 255)
-        var count: [Int: Int] = [:]
-        for i in stride(from: 0, to: w * h * 4, by: 4) {
-            let r = Int(buf[i]), g = Int(buf[i + 1]), bl = Int(buf[i + 2])
-            guard abs(r - br) + abs(g - bgc) + abs(bl - bb) > 150 else { continue }
-            count[(r >> 4) << 8 | (g >> 4) << 4 | (bl >> 4), default: 0] += 1
-        }
-        guard let best = count.max(by: { $0.value < $1.value }), best.value >= 8 else { return nil }
-        let k = best.key
-        return NSColor(srgbRed: CGFloat((k >> 8 & 15) * 16 + 8) / 255, green: CGFloat((k >> 4 & 15) * 16 + 8) / 255,
-                       blue: CGFloat((k & 15) * 16 + 8) / 255, alpha: 1)
-    }
 
     /// 取截图某处的颜色（比例坐标，左上原点），用作覆盖块的底色
     nonisolated static func sampleColor(_ img: CGImage, xFrac: Double, yFrac: Double) -> NSColor {
@@ -1184,33 +1111,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         return NSColor(srgbRed: CGFloat(d[0]) / 255, green: CGFloat(d[1]) / 255, blue: CGFloat(d[2]) / 255, alpha: 1)
     }
 
-    /// 每一行取出现最多的颜色，拼成 1 像素宽的背景图（文字只占少数，取到的是底色；横向的渐变、高光线都保留）。
-    /// 用截图自己的色彩空间读写，画出来和原画面颜色完全一致。
-    static func rowBackground(_ img: CGImage) -> CGImage? {
-        let w = img.width, h = img.height
-        guard w > 0, h > 0 else { return nil }
-        let cs = img.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!
-        var buf = [UInt8](repeating: 0, count: w * h * 4)
-        guard let ctx = CGContext(data: &buf, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.draw(img, in: CGRect(x: 0, y: 0, width: w, height: h))
-        var out = [UInt8](repeating: 255, count: h * 4)
-        for y in 0..<h {
-            var count: [UInt32: Int] = [:]
-            let row = y * w * 4
-            for x in 0..<w {
-                let i = row + x * 4
-                let key = UInt32(buf[i]) << 16 | UInt32(buf[i + 1]) << 8 | UInt32(buf[i + 2])
-                count[key, default: 0] += 1
-            }
-            if let best = count.max(by: { $0.value < $1.value })?.key {
-                out[y * 4] = UInt8(best >> 16 & 255); out[y * 4 + 1] = UInt8(best >> 8 & 255); out[y * 4 + 2] = UInt8(best & 255)
-            }
-        }
-        guard let octx = CGContext(data: &out, width: 1, height: h, bitsPerComponent: 8, bytesPerRow: 4,
-                                   space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        return octx.makeImage()
-    }
 
     /// 整块区域出现最多的那一种颜色，做成 1×1 的底图（用截图自己的色彩空间，和原画面颜色完全一样）。
     /// 用在字带阴影、底下有装饰线的小标题：按行取色会把线画成横杠，纯色又不能偏白偏灰。
@@ -1259,10 +1159,6 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 
     @objc private func toggleTip() { tipEnabled.toggle(); hideTips(); rebuildMenu() }
-    @objc private func pickTipMode(_ s: NSMenuItem) {
-        if let raw = s.representedObject as? String, let t = TipMode(rawValue: raw) { tipMode = t }
-        hideTips(); rebuildMenu()
-    }
     private func hideTips() { tipPanels.forEach { $0.hide() }; tipInPlace.forEach { $0.hide() } }
     private let tipLog = ProcessInfo.processInfo.environment["CT_TIP_LOG"] != nil
     private func tipHide(_ why: String) {
@@ -1414,7 +1310,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                 if tipPieceCache.count > 300 { tipPieceCache.removeAll() }
                 tipPieceCache[key] = ps
                 // 说明框里有名字和大图标：顺便取图标
-                if let en = ItemDB.shared.screenName(TooltipDoc.parse(lines, glossary: glossary).title) {
+                if let en = ItemDB.screenName(TooltipDoc.parse(lines, glossary: glossary).title) {
                     tipNames[key] = en
                     IconStore.shared.offer(en, await Task.detached { IconGrab.tooltip(img, box: r, scale: Int(scale)) }.value)
                     // 说明框会淡入：再截一次，两次一样才要
@@ -1752,7 +1648,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         let firstSync = chatHistory.items.isEmpty
         let need = chatHistory.sync(visible: parsed, garbled: garbled)
         // 交任务得的金币会写在聊天框里（捡钱不会）。刚和 NPC 说过话才算；刚启动时看到的是旧的，不算
-        if firstSync { nav.startLines(chatHistory.items.filter { $0.speaker == nil }.map(\.raw)) }
         if !firstSync, Date().timeIntervalSince(npcLastSeen) < 30 {
             for i in need where questLines.insert(chatHistory.items[i].raw + "\(i)").inserted {
                 if chatHistory.items[i].speaker == nil {
@@ -1761,7 +1656,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                         trace("npc: 得了经验，这题选对了"); npcSave()
                     }
                     if let r = raw.range(of: "^You have lost mesos? ?\\(-[0-9,.]+\\)", options: [.regularExpression, .caseInsensitive]), let v = Int(raw[r].filter(\.isNumber)) { expMonitor.chatLost(v) }
-                    nav.chatItem(raw); nav.questLine(raw)
+                    
                 }
                 if let v = PickupTracker.questValue(chatHistory.items[i].raw), chatHistory.items[i].speaker == nil { expMonitor.questMesos(v) }
             }
@@ -1803,9 +1698,7 @@ final class AppController: NSObject, NSApplicationDelegate {
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
-    let moved = GameData.launching()
     let controller = AppController()
-    controller.dataMoved = moved
     app.delegate = controller
     withExtendedLifetime(controller) { app.run() }
 }

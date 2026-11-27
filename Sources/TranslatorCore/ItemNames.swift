@@ -1,7 +1,6 @@
-// 公开版的物品名（没有物品表时用；有物品表的自用版不用它）：
+// 公开版的物品名：
 // 中文名：Glossary.json 的 "items"，我们自己翻的（不是游戏原文）；
 // 英文名单：知识包 ItemNames.json（攻略站目录里的名字和大类，CC BY 4.0），只用来纠正认错、认残的名字。
-// 注意：别把这些塞进 ItemDB（很多地方用 ItemDB.shared.items.isEmpty 判断是不是公开版）。
 import Foundation
 
 public enum ItemNames {
@@ -16,14 +15,22 @@ public enum ItemNames {
         return out
     }()
     /// 英文名单（知识包）
-    public static let all: [String] = {
-        struct F: Decodable { struct I: Decodable { var en: String }; var items: [I] }
-        let u = ProcessInfo.processInfo.environment["CT_ITEMNAMES"].map { URL(fileURLWithPath: $0) } ?? GameData.url("ItemNames") ?? Bundle.main.url(forResource: "ItemNames", withExtension: "json")
+    public static let all: [String] = table.map(\.en)
+    private struct I: Decodable { var en: String; var k: String?; var p: Int? }
+    private static let table: [I] = {
+        struct F: Decodable { var items: [I] }
+        let u = ProcessInfo.processInfo.environment["CT_ITEMNAMES"].map { URL(fileURLWithPath: $0) } ?? Bundle.main.url(forResource: "ItemNames", withExtension: "json")
         guard let u, let d = try? Data(contentsOf: u), let f = try? JSONDecoder().decode(F.self, from: d) else { return [] }
-        return f.items.map(\.en)
+        return f.items
     }()
-    private static let byKey: [String: String] = { var m: [String: String] = [:]; for n in all { m[key(n)] = m[key(n)] ?? n }; return m }()
-    private static let keyed: [(String, [Character])] = all.map { ($0, Array(key($0))) }
+    private static let prices: [String: Int] = { var m: [String: Int] = [:]; for i in table { if let p = i.p { m[key(i.en)] = m[key(i.en)] ?? p } }; return m }()
+    private static let kinds: [String: String] = { var m: [String: String] = [:]; for i in table { if let k = i.k { m[key(i.en)] = m[key(i.en)] ?? k } }; return m }()
+    /// 大类：potion、use、etc、quest、armor、weapon、scroll、setup、cash、ammo、accessory
+    public static func kind(_ en: String) -> String? { kinds[key(en)] }
+    /// 卖给 NPC 商店一个多少钱（知识包，OSMS 客户端数据；和玩家在商店读到的核对过）。自己在商店读到的价钱优先，这个只补没读到的
+    public static func sell(_ en: String) -> Int? { prices[key(en)] }
+    private static let byKey: [String: String] = { var m: [String: String] = [:]; for n in table.map(\.en) { m[key(n)] = m[key(n)] ?? n }; return m }()
+    private static let keyed: [(String, [Character])] = table.map(\.en).map { ($0, Array(key($0))) }
 
     /// 中文名（我们自己翻的）；没有返回 nil，交给系统翻译
     public static func zh(_ en: String) -> String? { zhTable[key(en)] }

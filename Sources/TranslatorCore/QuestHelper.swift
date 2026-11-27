@@ -86,27 +86,7 @@ public enum QuestHelper {
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: p, decode: nil, shouldInterpolate: false, intent: .defaultIntent) ?? img
     }
 
-    /// 现在导航的已经接了、但不在追踪里，而紧接着的下一个任务（编号 +1、同一个 NPC 给的、上一个也交给它）在追踪里：换成它
-    public static func nextStep(_ items: [QuestHelperItem], target: NavTarget?, db: NavDB = .shared) -> (NavTarget, QuestHelperItem)? {
-        guard let cur = target, cur.accepted == true, let id = cur.questId, let now = db.quest(id), let next = db.quest(id + 1),
-              next.start != nil, next.start == now.end, pick(items, target: cur, db: db) == nil else { return nil }
-        for it in items {
-            guard !it.objectives.isEmpty, var t = db.target(title: it.title, paragraphs: [it.title], summary: ""), t.questId == id + 1 else { continue }
-            t.accepted = true; t.notStarted = false
-            return (t, it)
-        }
-        return nil
-    }
 
-    /// 追踪的任务里，哪个是现在导航的；没在导航（target 为 nil）就取第一个认得出的
-    public static func pick(_ items: [QuestHelperItem], target: NavTarget?, db: NavDB = .shared) -> (NavTarget, QuestHelperItem)? {
-        for it in items {
-            guard let t = db.target(title: it.title, paragraphs: [it.title], summary: "") else { continue }
-            guard let cur = target else { return (t, it) }
-            if t.title == cur.title || (t.questId != nil && t.questId == cur.questId) { return (cur, it) }
-        }
-        return nil
-    }
 }
 
 /// 追踪框是半透明的，背景会让数字认错（1/8 → 11/8）。变了的读数要连续两次一样才算；

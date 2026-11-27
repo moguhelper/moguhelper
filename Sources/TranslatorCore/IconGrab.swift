@@ -93,29 +93,6 @@ public enum IconGrab {
     }
 }
 
-/// 图标指纹（Assets/ItemPrints.json）：只有颜色，还原不出图
-public final class ItemPrints: @unchecked Sendable {
-    public static let shared = ItemPrints()
-    private var byPrint: [(p: [UInt8], names: [String])] = []
-    public var count: Int { byPrint.count }
-    private init() {
-        let u = Bundle.main.url(forResource: "ItemPrints", withExtension: "json") ?? URL(fileURLWithPath: "Assets/ItemPrints.json")
-        let d = (try? Data(contentsOf: u)).flatMap { try? JSONDecoder().decode([String: Data].self, from: $0) } ?? [:]
-        // 用同一张图的（各种卷轴）放一起
-        byPrint = Dictionary(grouping: d.filter { $0.value.count == 60 }, by: { [UInt8]($0.value) }).map { ($0.key, $0.value.map(\.key).sorted()) }
-    }
-    /// 这个指纹是哪些东西；没有很像的、或有两种一样像返回空
-    public func names(_ p: [Int]) -> [String] {
-        var best = (99, [String]()), second = 99
-        for e in byPrint {
-            var d = 0
-            for i in 0..<60 { d = max(d, abs(Int(e.p[i]) - p[i])); if d >= second { break } }
-            if d < best.0 { second = best.0; best = (d, e.names) } else if d < second { second = d }
-        }
-        return best.0 <= 4 && second - best.0 >= 3 ? best.1 : []
-    }
-}
-
 extension IconGrab {
     /// 粗看（1 倍截图）：有没有一大片背包格子的底色
     public static func maybeBag(_ im: CGImage) -> Bool {
@@ -147,7 +124,7 @@ extension IconGrab {
             // 空格：除了最上面一排暗边，全是底色
             let empty = (15..<60).allSatisfy { abs(f[$0] - [225, 223, 213][$0 % 3]) <= 1 }
                 && (4..<30).allSatisfy { k in let c = p.rgb(x + k * s, y + 24 * s); return abs(c.0 - 225) <= 2 && abs(c.1 - 223) <= 2 && abs(c.2 - 213) <= 2 }
-            out.append(BagCell(x: x, y: y, names: empty ? [] : ItemPrints.shared.names(f), empty: empty, print: f))
+            out.append(BagCell(x: x, y: y, names: [], empty: empty, print: f))
         } }
         return out
     }

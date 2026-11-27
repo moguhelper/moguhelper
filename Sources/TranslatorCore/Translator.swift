@@ -72,7 +72,7 @@ public struct Glossary: Sendable {
         let baseTerms = j["terms"] as? [String: String] ?? [:]
         g.terms = termRegexes(baseTerms)
         // 任务翻译专用名字表（QuestNames.json）：NPC 名保留英文、怪物/物品/地图用定好的中文；只在翻译任务窗口时叠加
-        if let qurl = GameData.url("QuestNames") ?? Bundle.main.url(forResource: "QuestNames", withExtension: "json") ?? Bundle.module.url(forResource: "QuestNames", withExtension: "json"),
+        if let qurl = Bundle.main.url(forResource: "QuestNames", withExtension: "json") ?? Bundle.module.url(forResource: "QuestNames", withExtension: "json"),
            let q = try? JSONSerialization.jsonObject(with: Data(contentsOf: qurl)) as? [String: Any] {
             var all = baseTerms
             for n in q["npc"] as? [String] ?? [] { all[n.lowercased()] = n }
@@ -118,7 +118,7 @@ public struct Glossary: Sendable {
                 var out = re.replacementString(for: m, in: s, offset: 0, template: zh)
                 // 抓出来的正好是物品名：用物品表的译名
                 for g in 1..<max(1, m.numberOfRanges) {
-                    guard let gr = Range(m.range(at: g), in: s), let zh = ItemDB.shared.exact(String(s[gr]))?.zh ?? ItemNames.zh(String(s[gr])), !zh.isEmpty else { continue }
+                    guard let gr = Range(m.range(at: g), in: s), let zh = ItemNames.zh(String(s[gr])), !zh.isEmpty else { continue }
                     out = out.replacingOccurrences(of: String(s[gr]), with: zh)
                 }
                 for (tre, tzh) in terms {
@@ -310,7 +310,7 @@ public actor ChatTranslator {
         var rest = body, head = ""
         if let r = rest.range(of: "^\\[[^\\]]{3,40}\\]\\s*", options: .regularExpression) {
             let en = rest[r].trimmingCharacters(in: CharacterSet(charactersIn: "[] "))
-            head = "[" + (ItemDB.shared.find(en)?.zh ?? ItemNames.zh(en) ?? en) + "] "
+            head = "[" + (ItemNames.zh(en) ?? en) + "] "
             rest = String(rest[r.upperBound...])
         }
         // J> KPQ：想进别人的队
@@ -336,7 +336,7 @@ public actor ChatTranslator {
         if low.hasPrefix("t"), let f = list.range(of: " for ", options: .caseInsensitive) {
             func one(_ x: Substring) async -> String {
                 let p = x.trimmingCharacters(in: .whitespaces)
-                if let z = ItemDB.shared.exact(p)?.zh ?? ItemNames.zh(p) { return z }
+                if let z = ItemNames.zh(p) { return z }
                 return await machineTranslate(glossary.expandAbbreviations(p))
             }
             let a = await one(list[..<f.lowerBound]), b = await one(list[f.upperBound...])
@@ -344,10 +344,10 @@ public actor ChatTranslator {
         }
         let parts = list.split(whereSeparator: { $0 == "," || $0 == "+" }).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         func item(_ p: String) -> String? {
-            if p.count >= 4, let z = ItemDB.shared.exact(p)?.zh ?? ItemNames.zh(p) { return z }
+            if p.count >= 4, let z = ItemNames.zh(p) { return z }
             // “Rower 400k”“chain 999k ea”
             guard let m = p.range(of: "(?i)\\s+[0-9]+(\\.[0-9]+)?\\s?[km](\\s*(ea|each))?$", options: .regularExpression), let zh = Glossary.money(String(p[m]).trimmingCharacters(in: .whitespaces)),
-                  p[..<m.lowerBound].count >= 4, let z0 = ItemDB.shared.exact(String(p[..<m.lowerBound]))?.zh ?? ItemNames.zh(String(p[..<m.lowerBound])) else { return nil }
+                  p[..<m.lowerBound].count >= 4, let z0 = ItemNames.zh(String(p[..<m.lowerBound])) else { return nil }
             return z0 + " " + zh
         }
         if head.isEmpty, !parts.contains(where: { item($0) != nil }) { return nil }
@@ -380,9 +380,6 @@ public actor ChatTranslator {
         case .system: prefix = ""
         }
         // 整行就是一个物品名（鼠标指向商店、背包里的名字）
-        if m.kind == .system, let e = ItemDB.shared.exact(m.raw) {
-            return TranslatedMessage(message: m, chinese: e.zh, source: "物品表")
-        }
         if m.kind == .system, let z = ItemNames.zh(m.raw) {
             return TranslatedMessage(message: m, chinese: z, source: "自己翻的物品名")
         }

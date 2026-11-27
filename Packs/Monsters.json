@@ -1,0 +1,1085 @@
+{
+"source": "Data from OSMS Data Explorer (https://osmsdataexplorer.com), CC BY 4.0; modified: names, levels, HP, EXP, spawn maps only",
+"mobs": [
+{
+"en": "Snail",
+"lv": 1,
+"hp": 45,
+"exp": 2,
+"maps": [
+"Snail Hunting Ground I",
+"Snail Hunting Ground II",
+"Snail Hunting Ground III",
+"Thicket Around the Beach I",
+"The Forest South of Ellinia",
+"Dangerous Forest"
+]
+},
+{
+"en": "Tutorial Jr. Sentinel",
+"lv": 1,
+"hp": 30,
+"exp": 1,
+"maps": [
+"East Entrance to Mushroom Town"
+]
+},
+{
+"en": "Blue Snail",
+"lv": 2,
+"hp": 51,
+"exp": 4,
+"maps": [
+"Snail Hunting Ground III",
+"Right Around Lith Harbor",
+"Forest West of Henesys",
+"Snail Garden",
+"A Split Road",
+"Hunting Ground Middle of the Forest II"
+]
+},
+{
+"en": "Shroom",
+"lv": 3,
+"hp": 62,
+"exp": 6,
+"maps": [
+"Mushroom Garden",
+"The Hill East of Henesys",
+"The Field West of Amherst",
+"A Split Road",
+"In a Small Forest",
+"Hunting Ground Middle of the Forest I"
+]
+},
+{
+"en": "Red Snail",
+"lv": 4,
+"hp": 68,
+"exp": 8,
+"maps": [
+"The Field West of Amherst",
+"Construction Site North of Kerning City",
+"West Rocky Mountain I",
+"East Rocky Mountain I",
+"Deep Valley I",
+"L Forest III"
+]
+},
+{
+"en": "Stump",
+"lv": 5,
+"hp": 133,
+"exp": 10,
+"maps": [
+"The Tree That Grew II",
+"The Field South of Ellinia",
+"The Tree That Grew III",
+"West Rocky Mountain I",
+"Kerning City Construction Site",
+"West Street Corner of Perion"
+]
+},
+{
+"en": "Slime",
+"lv": 6,
+"hp": 115,
+"exp": 12,
+"maps": [
+"The Tree That Grew II",
+"The Forest North of Ellinia",
+"The Forest of Wisdom",
+"The Forest South of Ellinia",
+"L Forest III",
+"The Tree That Grew I"
+]
+},
+{
+"en": "Pig",
+"lv": 7,
+"hp": 128,
+"exp": 13,
+"maps": [
+"Thicket Around the Beach II",
+"A Hill West of Henesys ",
+"The Forest East of Henesys",
+"Pig Town",
+"L Forest I",
+"L Forest II"
+]
+},
+{
+"en": "Orange Mushroom",
+"lv": 8,
+"hp": 142,
+"exp": 15,
+"maps": [
+"Mushroom Garden",
+"Dangerous Forest",
+"The Field East of Amherst",
+"Henesys Hunting Ground III",
+"Kerning City Middle Forest III",
+"Thicket Around the Beach II"
+]
+},
+{
+"en": "Ribbon Pig",
+"lv": 10,
+"hp": 172,
+"exp": 19,
+"maps": [
+"L Forest I",
+"Pig Town",
+"The Forest East of Henesys",
+"A Hill West of Henesys ",
+"L Forest II",
+"The Pig Beach"
+]
+},
+{
+"en": "Turkey",
+"lv": 10,
+"hp": 3440,
+"exp": 33
+},
+{
+"en": "Dark Stump",
+"lv": 11,
+"hp": 236,
+"exp": 21,
+"maps": [
+"West Domain of Perion",
+"East Rocky Mountain IV",
+"East Rocky Mountain V",
+"West Street Corner of Perion",
+"East Rocky Mountain III",
+"The Field South of Ellinia"
+]
+},
+{
+"en": "Octopus",
+"lv": 12,
+"hp": 191,
+"exp": 23,
+"maps": [
+"Damp Tree-Forest",
+"Damp Forest",
+"Caution Falling Down",
+"Northern Top of Construction Site",
+"Kerning City Construction Site",
+"Construction Site North of Kerning City"
+]
+},
+{
+"en": "Flyeye",
+"lv": 13,
+"hp": 242,
+"exp": 42,
+"maps": [
+"Primrose Hill"
+]
+},
+{
+"en": "Green Mushroom",
+"lv": 14,
+"hp": 233,
+"exp": 26,
+"maps": [
+"West Rocky Mountain III",
+"Tree Dungeon, Forest Up North IV",
+"The Forest of Wisdom",
+"Dungeon, Southern Forest II",
+"Dungeon, Southern Forest III",
+"Tree Dungeon, Forest Up North III"
+]
+},
+{
+"en": "Bubbling",
+"lv": 15,
+"hp": 259,
+"exp": 28,
+"maps": [
+"Line 1 <Area 1>",
+"B1 <Subway Depot>"
+]
+},
+{
+"en": "Goblin Fire",
+"lv": 15,
+"hp": 310,
+"exp": 49,
+"maps": [
+"Primrose Hill"
+]
+},
+{
+"en": "Axe Stump",
+"lv": 17,
+"hp": 371,
+"exp": 32,
+"maps": [
+"The Forest North of Ellinia",
+"East Rocky Mountain II",
+"East Rocky Mountain III",
+"Deep Valley III",
+"Over the Wall",
+"Deep Valley II"
+]
+},
+{
+"en": "Blue Mushroom",
+"lv": 19,
+"hp": 342,
+"exp": 35,
+"maps": [
+"The Blue Mushroom Forest",
+"Thief's Construction Site",
+"The Breathing Rock",
+"The Entrance of Golem's Temple",
+"The Road to the Dungeon",
+"Golem's Temple I"
+]
+},
+{
+"en": "Ghost Stump",
+"lv": 19,
+"hp": 404,
+"exp": 35,
+"maps": [
+"Excavation Site I",
+"Excavation Site II"
+]
+},
+{
+"en": "Mano",
+"lv": 20,
+"hp": 7420,
+"exp": 148,
+"boss": true,
+"aggro": true,
+"maps": [
+"Thicket Around the Beach III"
+]
+},
+{
+"en": "Orange Slime",
+"lv": 20,
+"hp": 1855,
+"exp": 64
+},
+{
+"en": "Stirge",
+"lv": 20,
+"hp": 296,
+"exp": 37,
+"maps": [
+"Transfer Area",
+"Dangerous Steam",
+"Dark Cave",
+"Line 1 <Area 2>",
+"Line 1 <Area 3>",
+"Primrose Hill"
+]
+},
+{
+"en": "Jr. Necki",
+"lv": 21,
+"hp": 272,
+"exp": 39,
+"maps": [
+"Dangerous Croko I",
+"Dangerous Croko II",
+"The Swamp of Despair III",
+"Line 2 <Area 2>",
+"The Swamp of Despair II",
+"The Murky Swamp I"
+]
+},
+{
+"en": "Horny Mushroom",
+"lv": 22,
+"hp": 403,
+"exp": 41,
+"maps": [
+"Ant Tunnel IV",
+"Ant Tunnel III",
+"1st Accompaniment <Bonus>",
+"The Swamp of Despair II",
+"Downstairs at the Forest",
+"Tree Dungeon, Forest Up North III"
+]
+},
+{
+"en": "Dark Axe Stump",
+"lv": 23,
+"hp": 547,
+"exp": 43,
+"maps": [
+"East Rocky Mountain V",
+"East Rocky Mountain IV",
+"East Rocky Mountain VI",
+"East Rocky Mountain VII",
+"Perion Dungeon Entrance",
+"West Rocky Mountain IV"
+]
+},
+{
+"en": "Wooden Mask",
+"lv": 23,
+"hp": 462,
+"exp": 43,
+"maps": [
+"Excavation Site II",
+"Excavation Site I",
+"Excavation Site III"
+]
+},
+{
+"en": "Rocky Mask",
+"lv": 24,
+"hp": 479,
+"exp": 45,
+"maps": [
+"Excavation Site III",
+"Excavation Site II"
+]
+},
+{
+"en": "Zombie Mushroom",
+"lv": 24,
+"hp": 436,
+"exp": 45,
+"undead": true,
+"maps": [
+"Ant Tunnel III",
+"Ant Tunnel II",
+"Deep Ant Tunnel I",
+"Ant Tunnel IV",
+"Ant Tunnel Park",
+"Ant Tunnel For Bowman"
+]
+},
+{
+"en": "Wild Boar",
+"lv": 25,
+"hp": 510,
+"exp": 46,
+"maps": [
+"The Land of Wild Boar II",
+"Land of Wild Boar",
+"West Rocky Mountain IV",
+"Perion Dungeon Entrance",
+"Rocky Road III",
+"Deep Valley III"
+]
+},
+{
+"en": "Evil Eye",
+"lv": 27,
+"hp": 606,
+"exp": 50,
+"maps": [
+"The Cave of Evil Eye III",
+"The Cave of Evil Eye II",
+"Ant Tunnel Park",
+"The Cave of Evil Eye IV",
+"Deep Ant Tunnel I",
+"The Cave of Evil Eye I"
+]
+},
+{
+"en": "Iron Hog",
+"lv": 28,
+"hp": 572,
+"exp": 52,
+"maps": [
+"Pig Park II",
+"Pig Park",
+"Someone Else's House",
+"Henesys Dungeon Entrance",
+"The Road to the Dungeon",
+"The Pig Beach"
+]
+},
+{
+"en": "Fairy 1",
+"lv": 29,
+"hp": 593,
+"exp": 54
+},
+{
+"en": "Fairy 2",
+"lv": 29,
+"hp": 593,
+"exp": 54,
+"maps": [
+"Dilapidated Tomb",
+"Someone Else's House"
+]
+},
+{
+"en": "Fairy 3",
+"lv": 29,
+"hp": 593,
+"exp": 54,
+"maps": [
+"Tree Dungeon, Forest Up North VI",
+"Tree Dungeon, Forest Up North VII",
+"Someone Else's Grave"
+]
+},
+{
+"en": "Fairy 4",
+"lv": 29,
+"hp": 593,
+"exp": 54,
+"maps": [
+"Lingering Regret",
+"The Entrance of Golem's Temple",
+"The Breathing Rock",
+"Golem's Temple I",
+"Golem's Temple II",
+"Golem's Temple III"
+]
+},
+{
+"en": "Moon Bunny",
+"lv": 30,
+"hp": 5000,
+"exp": 0
+},
+{
+"en": "Ligator",
+"lv": 31,
+"hp": 853,
+"exp": 58,
+"maps": [
+"The Swamp of Despair I",
+"The Swamp of Despair II",
+"The Swamp of Despair III",
+"1st Accompaniment <1st Stage>",
+"The Murky Swamp I",
+"Dangerous Croko I"
+]
+},
+{
+"en": "Fire Boar",
+"lv": 32,
+"hp": 842,
+"exp": 60,
+"maps": [
+"The Burnt Land V",
+"The Burnt Land III",
+"Dangerous Valley",
+"The Burnt Land IV",
+"East Rocky Mountain VII",
+"The Burnt Land II"
+]
+},
+{
+"en": "King Slime",
+"lv": 32,
+"hp": 16820,
+"exp": 2400,
+"boss": true,
+"aggro": true,
+"maps": [
+"1st Accompaniment <Last Stage>"
+]
+},
+{
+"en": "Curse Eye",
+"lv": 33,
+"hp": 1001,
+"exp": 63,
+"maps": [
+"Sleepy Dungeon V",
+"Tree Dungeon, Forest Up North IX",
+"Hunting Ground in the Deep Forest II",
+"Sleepy Dungeon III",
+"Tree Dungeon, Forest Up North VIII",
+"Tree Dungeon, Forest Up North VI"
+]
+},
+{
+"en": "Jr. Wraith",
+"lv": 34,
+"hp": 982,
+"exp": 66,
+"undead": true,
+"maps": [
+"Line 2 <Area 1>",
+"Line 1 <Area 2>",
+"Line 2 <Area 2>",
+"Line 1 <Area 3>",
+"B2 <Subway Depot>"
+]
+},
+{
+"en": "Jr. Boogie 1",
+"lv": 35,
+"hp": 1395,
+"exp": 69,
+"maps": [
+"Sleepy Dungeon V",
+"Land of Wild Boar",
+"Sleepy Dungeon IV",
+"The Valley of Death",
+"Another Sanctuary",
+"Perilous Descent II"
+]
+},
+{
+"en": "Jr. Boogie 2",
+"lv": 35,
+"hp": 1395,
+"exp": 69,
+"maps": [
+"Sleepy Dungeon V",
+"Land of Wild Boar",
+"Sleepy Dungeon IV",
+"Perilous Descent I",
+"Deep Ant Tunnel I",
+"The Cave of Evil Eye I"
+]
+},
+{
+"en": "Stumpy",
+"lv": 35,
+"hp": 19220,
+"exp": 276,
+"boss": true,
+"aggro": true,
+"maps": [
+"Parched Land"
+]
+},
+{
+"en": "Lupin",
+"lv": 37,
+"hp": 1336,
+"exp": 75,
+"maps": [
+"Monkey Swamp I",
+"A Look-Out Shed Around the Beach",
+"Sleepy Dungeon V",
+"Hunting Ground in the Deep Forest II",
+"Warrior's Rocky Mountain",
+"Monkey Forest I"
+]
+},
+{
+"en": "Lorang",
+"lv": 38,
+"hp": 1714,
+"exp": 78,
+"maps": [
+"A Look-Out Shed Around the Beach",
+"Lorang Lorang",
+"Lorang and Clang",
+"Lorang Lorang Lorang",
+"Clang and Lorang"
+]
+},
+{
+"en": "Glowshroom",
+"lv": 39,
+"hp": 1377,
+"exp": 82,
+"maps": [
+"Hanging Gardens of Rot",
+"Forgotten Entrance III",
+"Forgotten Entrance II",
+"Forgotten Dungeon Tunnel",
+"The Faded Canopy",
+"Primeval Forest I"
+]
+},
+{
+"en": "Cold Eye",
+"lv": 40,
+"hp": 1894,
+"exp": 85,
+"maps": [
+"The Tunnel That Lost Light I",
+"The Tunnel That Lost Light II",
+"Another Path",
+"Drake's Meal Table",
+"Wild Kargo's Area",
+"Sanctuary Entrance II"
+]
+},
+{
+"en": "Mushmom",
+"lv": 40,
+"hp": 34440,
+"exp": 340,
+"boss": true,
+"aggro": true,
+"maps": [
+"Someone Else's House"
+]
+},
+{
+"en": "Raffle",
+"lv": 40,
+"hp": 1722,
+"exp": 85,
+"maps": [
+"Forgotten Entrance II",
+"Forgotten Entrance III",
+"Forgotten Dungeon Tunnel",
+"The Faded Canopy",
+"Forgotten Entrance I",
+"Primeval Forest III"
+]
+},
+{
+"en": "Zombie Lupin",
+"lv": 41,
+"hp": 1774,
+"exp": 89,
+"undead": true,
+"maps": [
+"Monkey Swamp III",
+"Tree Dungeon, Monkey Forest I",
+"Tree Dungeon, Monkey Forest II",
+"Monkey Forest II",
+"The Forest of Evil II",
+"Monkey Swamp II"
+]
+},
+{
+"en": "Golden Stirge",
+"lv": 42,
+"hp": 1278,
+"exp": 93,
+"maps": [
+"Primeval Forest II",
+"Forgotten Entrance I",
+"Decayed Tunnel II",
+"Forbidden Entrance",
+"Decayed Tunnel III",
+"Another Sanctuary"
+]
+},
+{
+"en": "Aqumander",
+"lv": 43,
+"hp": 2069,
+"exp": 98,
+"maps": [
+"Hanging Gardens of Rot",
+"Forgotten Entrance I",
+"Primeval Forest I",
+"Primeval Forest III",
+"The End of Fleeting Light",
+"Primeval Forest II"
+]
+},
+{
+"en": "Skeledog",
+"lv": 44,
+"hp": 2134,
+"exp": 102,
+"undead": true,
+"maps": [
+"Remains <Tomb> I",
+"Remains <Tomb> II",
+"Remains <Tomb> III"
+]
+},
+{
+"en": "Copper Drake",
+"lv": 45,
+"hp": 2379,
+"exp": 107,
+"maps": [
+"East Rocky Mountain VII",
+"Dangerous Valley",
+"Dangerous Valley II"
+]
+},
+{
+"en": "Echopus",
+"lv": 45,
+"hp": 2163,
+"exp": 107,
+"maps": [
+"Lingering Regret",
+"Perilous Descent I",
+"The Faded Canopy",
+"Perilous Descent II",
+"Primeval Forest II",
+"Primeval Forest I"
+]
+},
+{
+"en": "Tortie",
+"lv": 46,
+"hp": 2226,
+"exp": 111,
+"maps": [
+"Hot Sand",
+"Lorang Lorang Lorang",
+"Clang and Lorang"
+]
+},
+{
+"en": "Mummydog",
+"lv": 47,
+"hp": 2513,
+"exp": 117,
+"undead": true,
+"maps": [
+"Remains <Tomb> III",
+"Remains <Tomb> II",
+"Remains <Tomb> I"
+]
+},
+{
+"en": "Rafflesia",
+"lv": 47,
+"hp": 2285,
+"exp": 117,
+"maps": [
+"Hanging Gardens of Rot",
+"Forbidden Entrance",
+"The End of Fleeting Light",
+"Decayed Tunnel II",
+"The Valley of Death",
+"Decayed Tunnel III"
+]
+},
+{
+"en": "Shade",
+"lv": 48,
+"hp": 47000,
+"exp": 488,
+"boss": true,
+"aggro": true,
+"undead": true,
+"maps": [
+"Cabin of the Forsaken"
+]
+},
+{
+"en": "Wraith",
+"lv": 48,
+"hp": 2350,
+"exp": 122,
+"undead": true,
+"maps": [
+"Line 2 <Area 3>",
+"Line 1 <Area 4>",
+"Line 2 <Area 2>",
+"Line 1 <Area 3>",
+"B3 <Subway Depot>"
+]
+},
+{
+"en": "Clang",
+"lv": 49,
+"hp": 2657,
+"exp": 127,
+"maps": [
+"Lorang and Clang",
+"Clang and Lorang",
+"Hot Sand"
+]
+},
+{
+"en": "Darkwood",
+"lv": 50,
+"hp": 50570,
+"exp": 5320
+},
+{
+"en": "Drake",
+"lv": 50,
+"hp": 2950,
+"exp": 133,
+"maps": [
+"Drake's Meal Table",
+"The Tunnel That Lost Light I",
+"Drake Hunting Ground",
+"The Tunnel That Lost Light II"
+]
+},
+{
+"en": "Duskmander",
+"lv": 50,
+"hp": 2682,
+"exp": 133,
+"maps": [
+"Forbidden Entrance",
+"Perilous Descent II",
+"Decayed Tunnel I",
+"Perilous Descent III",
+"Precipice of Darkness",
+"The End of Fleeting Light"
+]
+},
+{
+"en": "Croco",
+"lv": 52,
+"hp": 3136,
+"exp": 146,
+"maps": [
+"Dangerous Croko II",
+"Dangerous Croko I"
+]
+},
+{
+"en": "Myewood",
+"lv": 54,
+"hp": 3924,
+"exp": 160,
+"maps": [
+"Lingering Regret",
+"Decayed Tunnel III"
+]
+},
+{
+"en": "Malady",
+"lv": 55,
+"hp": 2998,
+"exp": 167,
+"maps": [
+"The Forest of Evil II",
+"The Forest of Evil I"
+]
+},
+{
+"en": "Zombie Mushmom",
+"lv": 55,
+"hp": 66640,
+"exp": 668,
+"boss": true,
+"aggro": true,
+"undead": true,
+"maps": [
+"The Grave of Mushmom"
+]
+},
+{
+"en": "Rotten Mushroom",
+"lv": 56,
+"hp": 3520,
+"exp": 183,
+"undead": true,
+"maps": [
+"Precipice of Darkness",
+"Another Sanctuary",
+"Dilapidated Tomb",
+"Someone Else's Grave"
+]
+},
+{
+"en": "Stone Golem",
+"lv": 56,
+"hp": 5134,
+"exp": 175,
+"maps": [
+"Golem's Temple III",
+"The Entrance of Golem's Temple",
+"Golem's Temple I",
+"Golem's Temple IV",
+"Golem's Temple II",
+"The Breathing Rock"
+]
+},
+{
+"en": "Skeleton Soldier",
+"lv": 57,
+"hp": 3872,
+"exp": 183,
+"undead": true,
+"maps": [
+"Camp 1",
+"Camp 2",
+"Camp 3",
+"Remains <Tomb> II",
+"Remains <Tomb> III"
+]
+},
+{
+"en": "Dark Stone Golem",
+"lv": 58,
+"hp": 5428,
+"exp": 192,
+"maps": [
+"Sleepy Dungeon V",
+"Sleepy Dungeon III",
+"Sleepy Dungeon IV"
+]
+},
+{
+"en": "Sporewood",
+"lv": 59,
+"hp": 4834,
+"exp": 201,
+"undead": true,
+"maps": [
+"Dilapidated Tomb",
+"Another Sanctuary"
+]
+},
+{
+"en": "Red Drake",
+"lv": 60,
+"hp": 5184,
+"exp": 211,
+"maps": [
+"Dangerous Valley II"
+]
+},
+{
+"en": "Rotten Mushmom",
+"lv": 60,
+"hp": 86400,
+"exp": 844,
+"boss": true,
+"aggro": true,
+"undead": true,
+"maps": [
+"Someone Else's Grave"
+]
+},
+{
+"en": "Wild Kargo",
+"lv": 62,
+"hp": 5057,
+"exp": 231,
+"maps": [
+"Wild Kargo's Area",
+"Drake's Meal Table",
+"The Tunnel That Lost Light II"
+]
+},
+{
+"en": "Officer Skeleton",
+"lv": 63,
+"hp": 5976,
+"exp": 242,
+"undead": true,
+"maps": [
+"Camp 3",
+"Remains <Tomb> IV",
+"Camp 2",
+"Camp 1",
+"Remains <Cliff>"
+]
+},
+{
+"en": "Faust",
+"lv": 65,
+"hp": 116580,
+"exp": 1064,
+"boss": true,
+"aggro": true
+},
+{
+"en": "Tauromacis",
+"lv": 70,
+"hp": 9328,
+"exp": 337,
+"maps": [
+"Sanctuary Entrance I",
+"Sanctuary Entrance II",
+"Sanctuary Entrance III",
+"Sanctuary Entrance IV"
+]
+},
+{
+"en": "Commander Skeleton",
+"lv": 73,
+"hp": 11915,
+"exp": 390,
+"undead": true,
+"maps": [
+"Remains <Cliff>",
+"Remains <Tomb> IV"
+]
+},
+{
+"en": "Taurospear",
+"lv": 75,
+"hp": 12535,
+"exp": 429,
+"maps": [
+"Sanctuary Entrance IV",
+"Sanctuary Entrance III"
+]
+},
+{
+"en": "Jr. Balrog",
+"lv": 80,
+"hp": 325400,
+"exp": 2188,
+"boss": true,
+"aggro": true,
+"maps": [
+"The Cursed Sanctuary"
+]
+},
+{
+"en": "Crimson Balrog",
+"lv": 100,
+"hp": 741240,
+"exp": 6000,
+"boss": true,
+"aggro": true
+},
+{
+"en": "Super Jr. Necki",
+"lv": 200,
+"hp": 9999,
+"exp": 0,
+"maps": [
+"The Forest of Patience <Step 4>",
+"Physical Fitness Test <Level 1>",
+"Physical Fitness Test <Level 4>",
+"The Deep Forest of Patience <Step 5>",
+"B1 <Area 1>"
+]
+},
+{
+"en": "Super Ribbon Pig",
+"lv": 200,
+"hp": 9999,
+"exp": 0,
+"maps": [
+"Utah's Pig Farm"
+]
+},
+{
+"en": "Super Slime",
+"lv": 200,
+"hp": 9999,
+"exp": 0,
+"maps": [
+"The Deep Forest of Patience <Step 5>"
+]
+},
+{
+"en": "Super Stirge",
+"lv": 200,
+"hp": 9999,
+"exp": 0,
+"maps": [
+"B1 <Area 2>",
+"B3 <Area 1>"
+]
+},
+{
+"en": "Ultra Jr. Necki 1",
+"lv": 200,
+"hp": 930000,
+"exp": 0,
+"maps": [
+"Coconut Harvest"
+]
+}
+]
+}

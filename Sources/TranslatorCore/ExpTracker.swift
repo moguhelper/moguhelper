@@ -7,8 +7,6 @@ public struct ExpReading: Sendable, Equatable {
     public var pct: Double
     public init(exp: Int, pct: Double) { self.exp = exp; self.pct = pct }
 
-    /// 升一级需要的经验（推算）
-    public var needEstimate: Double? { pct >= 0.5 ? Double(exp) * 100 / pct : nil }
 
     /// 状态栏识别文字里的经验。识别常把 “[” 认成 “1”、把 “%” 认丢（“28.119151.22%1”“27.079149.3221”），
     /// 所以返回几种可能的拆法，最可信的排在前面；由 ExpTracker 按“经验 ÷ 百分比 ≈ 升级所需”挑
@@ -68,6 +66,8 @@ public struct ExpTracker: Sendable {
     private var pendingLevel: ExpReading?  // 像是升级了的读数，等确认
     /// 一直和升级所需对不上、但彼此一致的读数（换角色），攒够了才整个重新开始
     private var strange: [(r: ExpReading, t: Date)] = []
+    /// 最后那个对不上的读数连着看到几次（站着不动、在做任务：读数不变，凑不出 5 个不同的）
+    private var strangeSeen = 0
 
     public init() {}
     /// 接着上次的用（重启程序）
@@ -122,14 +122,15 @@ public struct ExpTracker: Sendable {
                 let same = Self.interval(l.r).flatMap { a in Self.interval(first).flatMap { Self.both(a, $0) } } != nil
                 if !same || first.exp < l.r.exp || Double(first.exp - l.r.exp) > old * 0.1 { strange = [] }
             }
-            if strange.last?.r != first { strange.append((first, t)) }
-            if strange.count >= 5, t.timeIntervalSince(strange[0].t) >= 60, let n = Self.interval(first) {
+            if strange.last?.r != first { strange.append((first, t)); strangeSeen = 1 } else { strangeSeen += 1 }
+            // 同一个读数连着 10 次、两分钟以上也算（别处升了级再回来，记录还停在旧的等级：2026-11-26 一直“还没读到经验”）
+            if strange.count >= 5 || strangeSeen >= 10, t.timeIntervalSince(strange[0].t) >= (strange.count >= 5 ? 60 : 120), let n = Self.interval(first) {
                 range = n; last = first; lastTime = t; strange = []; pendingLevel = nil; pendingJump = nil
                 return .none
             }
             return .rejected
         }
-        strange = []
+        strange = []; strangeSeen = 0
         pendingLevel = nil
         range = narrowed
         guard let p = last, let pt = lastTime, t.timeIntervalSince(pt) <= Self.maxGap else {
@@ -228,8 +229,6 @@ public struct ExpStore: Codable, Sendable {
     }()
     public static func dayKey(_ t: Date) -> String { dayFmt.string(from: t) }
 
-    /// 这一分钟有读数（就算没涨经验也算“有数据”）
-    public mutating func touch(_ t: Date) { minutes[Self.minute(t), default: 0] += 0 }
 
     public mutating func record(_ e: ExpEvent, at t: Date) {
         let m = Self.minute(t)
@@ -306,9 +305,4 @@ public struct ExpStore: Codable, Sendable {
         return (e, n)
     }
 
-    /// 按天累计（超过 35 天的时间段用这个）
-    public func totalDays(from: Date, to: Date) -> Int {
-        let a = Self.dayKey(from), b = Self.dayKey(to)
-        return days.filter { $0.key >= a && $0.key <= b }.values.reduce(0, +)
-    }
 }

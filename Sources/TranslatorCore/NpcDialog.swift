@@ -162,10 +162,6 @@ public enum NpcDialog {
 }
 
 extension NpcDialog {
-    /// 很短的选项（人名、地名、颜色，考题常见）：英文差一个字母意思就不同，不盖住原文，中文写在右边
-    public static func isShort(_ b: NpcBlock) -> Bool {
-        b.kind == .option && b.wrapMinX == nil && b.text.count <= 18 && b.text.split(separator: " ").count <= 2 && !b.text.hasPrefix("(")
-    }
     /// 选项去掉自带的编号（面板上另外编了），认错一个字母的名字改回来
     public static func optionText(_ s: String) -> String {
         let t = s.replacingOccurrences(of: "^[0-9]{1,2}\\s*[.)、]\\s*(?=[A-Za-z])", with: "", options: .regularExpression)
@@ -177,7 +173,7 @@ extension NpcDialog {
 
 extension ChatTranslator {
     /// 翻译对话框里的一块
-    public func translateNpc(_ b0: NpcBlock, db: QuestDB = .shared) async -> String {
+    public func translateNpc(_ b0: NpcBlock) async -> String {
         // 材料数量 “Pie Flourx3”“Pumpkin Piece х3”（х 是认成西里尔字母的 x）：数量前补空格、统一成 ×
         var b = b0
         b.text = b.text.replacingOccurrences(of: "\\s*[xхX×]\\s*([0-9]+)\\s*$", with: " ×$1", options: .regularExpression)
@@ -198,10 +194,10 @@ extension ChatTranslator {
             }
             let prefix = lv.isEmpty ? "" : "(Lv.\(lv)) "
             let suffix = st.isEmpty ? "" : "（\(st)）"
-            if !lv.isEmpty || !st.isEmpty, let e = db.entry(forHeading: t) {
-                return prefix + (await questName(e)) + suffix
+            if !lv.isEmpty || !st.isEmpty {
+                if let z = extraTitle(t) { return prefix + z + suffix }
+                return prefix + (await translateQuestName(t)) + suffix
             }
-            if !lv.isEmpty || !st.isEmpty { return prefix + (await translateQuestName(t)) + suffix }
             if let c = NpcDialog.colors[t.lowercased()] { return c }
             return await plain(t, quest: true)
         case .body:

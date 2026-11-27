@@ -529,9 +529,8 @@ extension ChatTranslator {
     /// 翻译整个说明框：固定词典能翻的直接翻，物品名和说明文字交给系统翻译
     public func translateTooltip(_ d: TooltipDoc) async -> TooltipZh {
         let g = glossary
-        let item = ItemDB.shared.title(d.title)
         let title: String
-        if let i = item { title = i.zh } else if let z = ItemNames.zh(ItemNames.fix(d.title) ?? d.title) { title = z } else { title = await plain(ItemNames.fix(d.title) ?? d.title) }
+        if let z = ItemNames.zh(ItemNames.fix(d.title) ?? d.title) { title = z } else { title = await plain(ItemNames.fix(d.title) ?? d.title) }
         let flags = d.flags.map { g.tipFlags[$0] ?? g.tipFlags[$0.trimmingCharacters(in: .punctuationCharacters)] ?? $0 }
         let reqs = d.reqs.filter { $0.value != "0" }.map { "\(g.tipLabels[$0.label] ?? $0.label) \($0.value)" }
         let jobs = d.jobs.map { g.tipJobs[$0] ?? $0 }
@@ -548,8 +547,7 @@ extension ChatTranslator {
             stats.append("\(zhLabel)：\(value)")
         }
         var desc: [String] = []
-        if let i = item, let x = ItemDB.shared.desc(i.entry, ocr: d.desc.joined(separator: " ")) { desc = [await itemDescZh(x)] }
-        else { for p in d.desc { desc.append(await plain(p)) } }
+        for p in d.desc { desc.append(await plain(p)) }
         return TooltipZh(title: title, flags: flags,
                          reqLine: reqs.isEmpty ? nil : "需求：" + reqs.joined(separator: " · "),
                          jobLine: jobs.isEmpty ? nil : "可用职业：" + jobs.joined(separator: " "),
@@ -584,15 +582,9 @@ extension ChatTranslator {
         }
         let skillKey = doc.title.lowercased().trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "  ", with: " ")
         var titleZh: String
-        var titleLines = [first]
-        var item: ItemEntry? = nil
+        let titleLines = [first]
         if let z = g.tipSkills[skillKey] { titleZh = z }
-        else if let i = ItemDB.shared.title(doc.title) { titleZh = i.zh; item = i.entry }
-        // 名字太长折成两行（“One-Handed Blunt Weapon Attack” / “Scroll: Intermediate”）
-        else if ls.count > 1, ls[1].minY - first.maxY < (first.maxY - first.minY), let i = ItemDB.shared.title(doc.title + " " + clean(ls[1].text)) {
-            titleZh = i.zh; item = i.entry; titleLines.append(ls[1])
-        }
-        // 公开版：认错一两个字母的按名单纠正，有自己翻的中文名就用
+        // 认错一两个字母的按名单纠正，有自己翻的中文名就用
         else if let z = ItemNames.zh(ItemNames.fix(doc.title) ?? doc.title) { titleZh = z }
         else { titleZh = await plain(ItemNames.fix(doc.title) ?? doc.title) }
         var tp = piece(.title, titleZh, titleLines)
@@ -688,10 +680,7 @@ extension ChatTranslator {
             }
         }
         // 说明文字：按段（空一行或特殊开头另起一段）整段翻译，盖住这一段所有行
-        if !descLines.isEmpty, let i = item, let d = ItemDB.shared.desc(i, ocr: descLines.map { clean($0.text) }.joined(separator: " ")) {
-            // 物品表里有这段说明：整段用表里的
-            out.append(piece(.desc, await itemDescZh(d), descLines))
-        } else if !descLines.isEmpty {
+        if !descLines.isEmpty {
             let hs = descLines.map { $0.maxY - $0.minY }.sorted()
             let lineH = hs[hs.count / 2]
             var group: [OCRLine] = []
@@ -827,13 +816,6 @@ extension TooltipDetector {
 }
 
 extension TooltipDetector {
-    /// 一块区域里红字的点数（需求没达到时游戏用红字，实测 (255,0,102) 左右）
-    public static func redPixels(_ img: CGImage) -> Int {
-        guard let (buf, w, h) = rgba(img) else { return 0 }
-        var n = 0
-        for i in stride(from: 0, to: w * h * 4, by: 4) where buf[i] >= 190 && buf[i + 1] <= 90 && buf[i + 2] <= 150 { n += 1 }
-        return n
-    }
     /// 这一行主要是红字（红字点数比白字多）。“+5 (6 -1)” 这种只有一小段红的不算
     public static func mostlyRed(_ img: CGImage) -> Bool {
         guard let (buf, w, h) = rgba(img) else { return false }

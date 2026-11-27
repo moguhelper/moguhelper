@@ -92,8 +92,8 @@ public enum WalkNav {
         for i in items {
             let m = mobFor(i, pack: pack)
             if out.contains(where: { $0.label.hasPrefix("打 \(m)（") }) { continue }
-            if let f = from, pack.haunts(m).contains(where: { $0.key == f }), let mp = pack.maps[f] { out.append(Goal(label: "打 \(m)（\(mp.name)）", map: f)); continue }
-            if let k = pack.nearestHaunt(m, from: from), let mp = pack.maps[k] { out.append(Goal(label: "打 \(m)（\(mp.name)）", map: k)); continue }
+            if let f = from, pack.haunts(m).contains(where: { $0.key == f }), let mp = pack.maps[f] { out.append(mobGoal(m, f, mp.name, pack)); continue }
+            if let k = pack.nearestHaunt(m, from: from), let mp = pack.maps[k] { out.append(mobGoal(m, k, mp.name, pack)); continue }
             if let p = ([i] + QuestTips.drops(of: i)).flatMap({ pack.places($0) }).sorted(by: { ($0.n, $1.key) > ($1.n, $0.key) }).first, let mp = pack.maps[p.key] { out.append(Goal(label: "捡 \(i)（\(mp.name)）", map: p.key)); continue }
             if let mp = QuestTips.spots(i).lazy.compactMap({ s in pack.maps.first { $0.value.name == s } }).first { out.append(Goal(label: "捡 \(i)（\(mp.value.name)）", map: mp.key)) }
         }
@@ -107,22 +107,21 @@ public enum WalkNav {
         let names = Set((pack.mobs ?? [:]).values.flatMap(\.keys))
         return names.filter { i.count > $0.count + 1 && i.lowercased().hasPrefix($0.lowercased() + " ") }.max { $0.count < $1.count } ?? i
     }
+    /// 打怪的目标：知识包有刷新点就指到刷得最密的地方（到了图里也有方向），没有就只到这张图
+    public static func mobGoal(_ m: String, _ k: String, _ name: String, _ pack: MoguPack) -> Goal {
+        var g = Goal(label: "打 \(m)（\(name)）", map: k)
+        if let s = pack.spawnSpot(m, in: k), let w = pack.width(k), w > 0 { g.fx = min(1, max(0, s.x / w)); g.ax = s.x; g.ay = s.y }
+        return g
+    }
     /// 带路目标里的怪名：“打 Ribbon Pig（L Forest I）” → Ribbon Pig
     public static func mobOf(_ g: Goal) -> String? {
         guard g.label.hasPrefix("打 "), let r = g.label.range(of: "（") else { return nil }
         return String(g.label[g.label.index(g.label.startIndex, offsetBy: 2)..<r.lowerBound])
     }
 
-    /// 去一张图：走过的直接去；没走过的，去攻略里那条路上离它最近、走过的那张
+    /// 去一张图（地图资料 + 自己走过的里有这张图才行）
     public static func place(_ n: String, pack: MoguPack) -> Goal? {
-        if let m = pack.maps.first(where: { $0.value.name == n }) { return Goal(label: "去 \(n)", map: m.key) }
-        let way = QuestTips.way(n)
-        for (i, w) in way.enumerated().reversed() {
-            guard let m = pack.maps.first(where: { $0.value.name == w }) else { continue }
-            var g = Goal(label: "去 \(n)", map: m.key); g.next = i + 1 < way.count ? way[i + 1] : n
-            return g
-        }
-        return nil
+        pack.maps.first(where: { $0.value.name == n }).map { Goal(label: "去 \(n)", map: $0.key) }
     }
     /// 打开任务就自动带路去哪：没接、东西齐了 → 找人；还差东西 → 去捡到过的地方
     public static func auto(_ goals: [Goal], accepted: Bool, ready: Bool) -> Goal? {
@@ -165,7 +164,7 @@ public enum WalkNav {
         }
         return Array(out.prefix(3))
     }
-    /// 坐出租车、用回城卷更快（和自用版一样：省下两张图以上才提）。出租车位置来自资料里的 NPC（Regular Cab），回城回哪来自资料里的“最近的城”
+    /// 坐出租车、用回城卷更快（省下两张图以上才提）。出租车位置来自资料里的 NPC（Regular Cab），回城回哪来自资料里的“最近的城”
     public static func shortcut(_ pack: MoguPack, from: String, to: String) -> String? {
         guard from != to, pack.maps[to] != nil else { return nil }
         let cabs = Set((pack.npcs ?? [:]).filter { $0.value.keys.contains { $0.hasSuffix("Cab") } }.keys.filter { pack.maps[$0] != nil })
@@ -187,25 +186,56 @@ public enum WalkNav {
         if let walk = pack.route(from: from, to: to), walk.count - b.cost < 2 { return nil }
         return b.text + (b.text.contains("出租车") ? "（出租车要付车费）" : "")
     }
+    /// 要找的 NPC 名牌就在画面里：按画面里的左右指（不用管小地图滚没滚）。dx、dy：名牌相对自己的点数
+    public static func screenHint(_ n: String, dx: Double, dy: Double) -> NavHint {
+        if abs(dx) < 70 { return NavHint(dir: .here, text: "\(n) 就在旁边") }
+        let v = dy < -60 ? "上" : dy > 60 ? "下" : ""
+        let dir: NavHint.Dir = v.isEmpty ? (dx < 0 ? .left : .right) : v == "上" ? (dx < 0 ? .upLeft : .upRight) : (dx < 0 ? .downLeft : .downRight)
+        return NavHint(dir: dir, text: "往\(dx < 0 ? "左" : "右")\(v)，\(n) 就在画面里")
+    }
+    /// 这张图比小地图画面宽（整张宽 = 整图位置 ÷ 比例）。不知道就当不滚动
+    static func scrolls(_ fx: Double, _ ax: Double?, _ viewW: Double?, full: Double? = nil) -> Bool {
+        guard let w = viewW, w > 20 else { return false }
+        if let f = full { return f > w + 8 }
+        guard let a = ax, fx > 0.05 else { return false }
+        return a / fx > w + 8
+    }
     /// 现在往哪走。me：自己在小地图画面里的左右位置
-    public static func hint(_ pack: MoguPack, from: String, goal g: Goal, me: Double?, at: (x: Double?, y: Double?)? = nil) -> NavHint? {
+    /// viewW：小地图窗口里画面有多宽（点）。图比它宽时小地图会跟着人滚动，画面里的左右比例不是整张图的
+    public static func hint(_ pack: MoguPack, from: String, goal g: Goal, me: Double?, at: (x: Double?, y: Double?)? = nil, viewW: Double? = nil) -> NavHint? {
         func arrow(_ fx: Double, _ ax: Double?, _ ay: Double?, _ what: String, _ here: String) -> NavHint {
             // 整张图里的位置都知道：1 点 = 游戏里 16 点，大图滚动也准
-            let abs2 = ax.flatMap { a in at?.x.map { a - $0 } }
+            var abs2 = ax.flatMap { a in at?.x.map { a - $0 } }
+            // 会滚动的大图、还没对上整张图的位置：小地图跟着人走，人在画面正中；画面顶到图的两头时人才偏到一边，这时能算出在整张图哪里
+            // 整张图多宽：量过的小地图尺寸优先，没有才用门的位置推
+            let fullW = pack.maps[from]?.w
+            if abs2 == nil, scrolls(fx, ax, viewW, full: fullW), let a = ax, let w = viewW, let m = me {
+                let full = fullW ?? a / fx
+                if m < 0.4 { abs2 = a - m * w } else if m > 0.6 { abs2 = a - (full - (1 - m) * w) }
+                // 人在画面正中：只知道人离两头至少半个画面；目标在那之外，方向就是确定的
+                else if a < w / 2 - 4 { return NavHint(dir: .left, text: "往左，\(what)") }
+                else if a > full - w / 2 + 4 { return NavHint(dir: .right, text: "往右，\(what)") }
+            }
             let dy = ay.flatMap { a in at?.y.map { a - $0 } } ?? 0
-            let v = abs(dy) < 7 ? "" : dy < 0 ? "上" : "下"
+            let v0 = abs(dy) < 7 ? "" : dy < 0 ? "上" : "下"
+            // 会滚动的大图、还没对上自己在整张图的哪里：不能按画面比例指方向，更不能说“就在这一带”（Henesys 指到 Jay 旁边说到了 Chief Stan）
+            if abs2 == nil, scrolls(fx, ax, viewW, full: fullW) { return NavHint(dir: .none, text: "\(what)：在这张图\(MoguPack.side(fx))") }
             guard abs2 != nil || me != nil else { return NavHint(dir: .none, text: "\(what)在\(MoguPack.side(fx))") }
             let d = abs2 ?? (fx - me!) * 100
+            // 离得还远时只指左右：平台、梯子不一定通过去，先往上爬常常是白爬（Henesys 一会叫上一会叫下）；高低只在旁边写一句
+            let near = abs(d) < (abs2 != nil ? 30 : 12)
+            let v = near ? v0 : ""
+            let level = near || dy == 0 ? "" : dy < -7 ? "（在上面）" : dy > 7 ? "（在下面）" : ""
             if abs(d) < 3.5 {
                 return v.isEmpty ? NavHint(dir: .here, text: here) : NavHint(dir: v == "上" ? .up : .down, text: "往\(v)，\(what)")
             }
             let dir: NavHint.Dir = v.isEmpty ? (d < 0 ? .left : .right) : v == "上" ? (d < 0 ? .upLeft : .upRight) : (d < 0 ? .downLeft : .downRight)
-            return NavHint(dir: dir, text: "往\(d < 0 ? "左" : "右")\(v)，\(what)")
+            return NavHint(dir: dir, text: "往\(d < 0 ? "左" : "右")\(v)，\(what)\(level)")
         }
         if from == g.map {
             guard let x = g.fx else {
                 // 目的地没走过：带到它前面的图，再找门
-                if let n = g.next { return NavHint(dir: .none, text: "在这张图找去 \(n) 的门" + (QuestTips.hiddenDoor(n) ? "（隐藏门）" : "")) }
+                if let n = g.next { return NavHint(dir: .none, text: "在这张图找去 \(n) 的门") }
                 return NavHint(dir: .here, text: "到了，就在这张图")
             }
             return arrow(x, g.ax, g.ay, g.label.components(separatedBy: "（")[0], "就在这一带")

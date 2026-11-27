@@ -424,66 +424,19 @@ public struct QuestZh: Sendable {
 }
 
 extension ChatTranslator {
-    /// 任务目标的名字。认错一两个字母（Leaf → Leat）时，只在这个任务原文提到的怪物、物品里找唯一最像的
-    public func objectiveZh(_ name: String, title: String, context: [String], db: QuestDB = .shared) async -> String {
-        // 物品名先查表 / 自己翻的名字，和说明框、步骤里的叫法一致（系统翻译会一会儿“丝带”一会儿“蝴蝶结”）
-        let n = objectiveName(name, title: title, context: context, db: db)
-        if let z = ItemDB.shared.find(n)?.zh ?? ItemNames.zh(n) { return z }
-        return await plain(n, quest: true)
+    /// 任务目标的名字：物品名先查自己翻的名字，和说明框、步骤里的叫法一致（系统翻译会一会儿“丝带”一会儿“蝴蝶结”）
+    public func objectiveZh(_ name: String) async -> String {
+        if let z = ItemNames.zh(name) { return z }
+        return await plain(name, quest: true)
     }
-    /// “Leaf 0 / 30” 这种目标行
-    private static func splitCount(_ s: String) -> Range<String.Index>? { s.range(of: "[0-9Oo]+\\s*/\\s*[0-9]+$", options: .regularExpression) }
-    func objectiveName(_ name: String, title: String, context: [String], db: QuestDB = .shared) -> String {
-        let key = Fuzzy.normalize(name)
-        guard key.count >= 4, !glossary.questNames.contains(where: { Fuzzy.normalize($0) == key }) else { return name }
-        var es = db.candidates(forTitle: title)
-        // 上下文是识别出来的一行行碎片：单行太短对不上，连起来再找
-        for c in context + [context.filter { Self.splitCount($0) == nil }.joined(separator: " ")] { if let m = db.message(for: c)?.entry { es.append(m) } }
-        let text = " " + es.flatMap(\.en).joined(separator: " ").lowercased()
-        let lim = key.count >= 10 ? 2 : 1
-        let hits = Set(glossary.questNames.filter { abs($0.count - name.count) <= lim + 1 && text.contains(" " + $0.lowercased()) && Fuzzy.distance(key, Fuzzy.normalize($0), limit: lim) <= lim }.map { $0.lowercased() })
-        return hits.count == 1 ? glossary.questNames.first { $0.lowercased() == hits.first! } ?? name : name
-    }
-    public func translateQuest(_ d: QuestDoc, db: QuestDB = .shared) async -> QuestZh {
+    /// 任务详情：目标、每段正文交给系统翻译；标题先查 QuestNames.json 的 titles
+    public func translateQuest(_ d: QuestDoc) async -> QuestZh {
         var objs: [String] = []
-        for o in d.objectives { objs.append("\(await objectiveZh(o.name, title: d.title, context: d.paragraphs, db: db)) \(o.count)") }
+        for o in d.objectives { objs.append("\(await objectiveZh(o.name)) \(o.count)") }
         var paras: [String] = []
-        var used = Set<String>()
-        let titleCands = db.candidates(forTitle: d.title)
-        var titled = titleCands.count == 1 ? titleCands[0] : nil
-        // 第一遍：每段先找原文（游戏里的说明框、鼠标指针压在字上时，识别结果会混进杂字）
-        // 短行先看是不是任务名（小标题），免得被当成正文对到别的原文上
-        let headings = d.paragraphs.map { p in p.split(separator: " ").count <= 12 ? db.entry(forHeading: p) : nil }
-        let hits = zip(d.paragraphs, headings).map { p, h in h == nil ? db.message(for: p, prefer: titled?.id) : nil }
-        var matched: [QuestEntry] = []
-        for h in hits.compactMap({ $0 }) where !matched.contains(where: { $0.id == h.entry.id }) { matched.append(h.entry) }
-        if titled == nil, let t = titleCands.first(where: { c in matched.contains { $0.id == c.id } }) { titled = t }
-        let related = matched + (titled.map { [$0] } ?? [])
-        for (k, (p, hit)) in zip(d.paragraphs, hits).enumerated() {
-            // 小标题就是某个任务名（“Estelle's Request”）；被遮挡认错一两个字（“Dentelle's Request”）也对得上
-            if hit == nil {
-                if let e = headings[k] ?? related.first(where: { Fuzzy.similar($0.name, p, tolerance: 0.25) }) {
-                    paras.append(await questName(e)); continue
-                }
-            }
-            // 说明文字：找到原文就用表里的中文 / 完整原文去翻译（识别错字、只看到半段都不影响）
-            if let (e, i) = hit {
-                guard used.insert("\(e.id)-\(i)").inserted else { continue }
-                if let z = e.zh, i < z.count, !z[i].isEmpty { paras.append(z[i]) }
-                else { paras.append(await plain(e.en[i], quest: true)) }
-                continue
-            }
-            // 正文已经对上原文时，剩下对不上、又不是固定句式的短行，多半是说明框、鼠标造成的杂字：不显示
-            let known = glossary.matchFixed(p) ?? glossary.matchTemplate(p)
-            if !matched.isEmpty, known == nil, p.split(separator: " ").count < 8 { continue }
-            // 已对上原文里的话被认花后又拼进来一遍（滚动拼接对不齐时）：大部分词都在原文里，不重复显示
-            if !matched.isEmpty, known == nil, db.overlap(p, with: matched) >= 0.6 { continue }
-            paras.append(await plain(p, quest: true))
-        }
-        let title: String
-        if let e = titled { title = await questName(e) }
-        else if let t = extraTitle(d.title) { title = t }
-        else { title = await translateQuestName(d.title) }
+        for p in d.paragraphs { paras.append(await plain(p, quest: true)) }
+        var title = extraTitle(d.title) ?? ""
+        if title.isEmpty { title = await translateQuestName(d.title) }
         return QuestZh(title: title, level: d.level, objectives: objs, paragraphs: paras)
     }
 
@@ -498,14 +451,6 @@ extension ChatTranslator {
         guard truncated else { return nil }
         let hits = glossary.questTitles.filter { $0.0.hasPrefix(key) }
         return hits.count == 1 ? hits[0].1 + "…" : nil
-    }
-
-    /// 表里任务的中文名：有手改的就用，没有就把完整英文名交给系统翻译
-    func questName(_ e: QuestEntry) async -> String {
-        if let z = e.zhName, !z.isEmpty { return z }
-        var zh = await plain(e.name, quest: true)
-        while zh.hasSuffix("。") || zh.hasSuffix(".") { zh.removeLast() }
-        return zh
     }
 
     /// 任务名 / 分类名。被截断的名字（末尾 “...”）翻译后加 “…”；“Henesys (3)” 这种分类保留数量

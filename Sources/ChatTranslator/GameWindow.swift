@@ -77,17 +77,6 @@ final class GameWindowLocator {
         }
     }
 
-    /// 不需要截屏权限的找窗口方式：系统窗口列表里的程序名和位置（只用于摆放提示窗）
-    static func gameFrameWithoutCapture() -> CGRect? {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
-        return list.compactMap { info -> CGRect? in
-            let owner = info[kCGWindowOwnerName as String] as? String ?? ""
-            guard owner.localizedCaseInsensitiveContains("maplestory"),
-                  let b = info[kCGWindowBounds as String] as? NSDictionary,
-                  let r = CGRect(dictionaryRepresentation: b), r.width > 300 else { return nil }
-            return r
-        }.max { $0.width * $0.height < $1.width * $1.height }
-    }
 
     func restore(_ g: GameWindowInfo) { current = g }
 

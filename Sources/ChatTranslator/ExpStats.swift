@@ -27,6 +27,8 @@ final class ExpModel: ObservableObject {
     @Published var mesoStore = ExpStore()
     @Published var potions = PotionLog()
     @Published var recent = RecentLoot()
+    /// 商店价格（ExpMonitor 读来的那份的副本，掉落估值用）
+    @Published var book = PriceBook()
     func usedPotion(_ id: Int, _ n: Int) { recent.add(.used(id), n) }
     func killed() { recent.add(.kill, 1) }
     func gotItem(_ k: String, _ n: Int) { recent.add(.item(k), n) }
@@ -128,7 +130,7 @@ final class ExpMonitor: ObservableObject {
         model.level = ud.object(forKey: key("level")) as? Int; model.job = ud.string(forKey: key("job"))
         model.reading = nil; model.need = nil; model.mesos = ud.object(forKey: key("lastMesos")) as? Int; model.mesoSeen = nil
         model.recent = read("recent.json", RecentLoot.self) ?? RecentLoot()
-        ledger = MesoLedger(); mesoTracker = MesoTracker(); pickup = PickupTracker(); kills = KillFilter(); bagBook.reset(); shopAt = nil; stallAt = nil; travelAt = nil; etcBag = [:]; levelSeen = nil; jobSeen = ""; bagBox = nil
+        ledger = MesoLedger(); mesoTracker = MesoTracker(); pickup = PickupTracker(); kills = KillFilter(); bagBook.reset(); shopAt = nil; stallAt = nil; travelAt = nil; levelSeen = nil; jobSeen = ""; bagBox = nil
         // 离上次看背包 30 分钟以内才接着对账；更久的（没开程序时的进出说不清）从下次看到的重新开始
         if let d = ud.data(forKey: key("mesoLedger")), let l = try? JSONDecoder().decode(MesoLedger.self, from: d), let t = l.bagTime, Date().timeIntervalSince(t) < 1800 { ledger = l; model.mesos = l.expected ?? model.mesos }
         tracker = ExpTracker()
@@ -139,7 +141,7 @@ final class ExpMonitor: ObservableObject {
         }
     }
     // 价格表（NPC 商店读来的）
-    @Published private(set) var book = PriceBook()
+    @Published private(set) var book = PriceBook() { didSet { model.book = book } }
     private var bookURL: URL { Self.base.appendingPathComponent("prices.json") }
     private var shopBusy = false, shopAt: Date?
     /// 最近一次看到个人商店开着
@@ -147,13 +149,12 @@ final class ExpMonitor: ObservableObject {
     /// 最近一次和 NPC 说完话一下跳到不相邻的图（坐车、坐船）
     var travelAt: Date?
     /// 给线索用：现在在哪张图、最近一次 NPC 对话
-    var mapNow: () -> Int? = { nil }
     var npcAt = Date.distantPast
     /// 没认出来的一笔：记下线索（只有时间、金额、地图编号、多少秒前开过什么窗口），存本机，以后照着补
     private func noteUnknown(_ n: Int, since: Date?) {
         func ago(_ d: Date?) -> String { d.map { $0 == .distantPast ? "-" : "\(min(99_999, Int(Date().timeIntervalSince($0))))" } ?? "-" }
         let f = DateFormatter(); f.dateFormat = "MM-dd HH:mm:ss"
-        let line = "\(f.string(from: Date())) \(n) 图\(mapNow() ?? 0) 上次读数\(ago(since)) NPC商店\(ago(shopAt)) 摊位\(ago(stallAt)) NPC对话\(ago(npcAt)) 换图\(ago(travelAt))"
+        let line = "\(f.string(from: Date())) \(n) 上次读数\(ago(since)) NPC商店\(ago(shopAt)) 摊位\(ago(stallAt)) NPC对话\(ago(npcAt)) 换图\(ago(travelAt))"
         trace("meso: 没认出来 \(line)")
         let u = bookURL.deletingLastPathComponent().appendingPathComponent("没认出来.txt")
         var all = ((try? String(contentsOf: u, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
@@ -194,7 +195,7 @@ final class ExpMonitor: ObservableObject {
         bagBook.shopOpen(at: Date()); shopAt = Date()
         // 顺便取图标：同一样东西连着两次取到一样的才要（鼠标、说明框会挡住）
         for r in rows { if let n = r.row { IconStore.shared.offer(r.name, IconGrab.shop(cut, x: (r.mine ? rightX : 0) + 10, y: (12 + n * 40) * 2, scale: 2)) } }
-        let sold = rows.filter { !$0.mine && (ItemDB.shared.items.isEmpty || ItemDB.shared.exact($0.name) != nil) }.map(\.name)
+        let sold = rows.filter { !$0.mine && true }.map(\.name)
         if sold.count >= 2, Set(sold).isSubset(of: soldLast) { onShop(Array(Set(sold))) }
         soldLast = Set(sold)
         var b = book
@@ -258,7 +259,7 @@ final class ExpMonitor: ObservableObject {
     func bagTick(locator: GameWindowLocator, g: GameWindowInfo) async {
         guard !bagBusy else { return }      // 没有图标资料（公开版）也要找：金币框的位置靠它
         bagBusy = true; defer { bagBusy = false }
-        if ItemPrints.shared.count == 0 { shareIcons(); settleLearn() }
+        shareIcons(); settleLearn()
         let win = CGRect(origin: .zero, size: g.frameTopLeft.size)
         if let a = bagArea, await grabBag(locator, g, a.intersection(win)) { return }
         guard Date().timeIntervalSince(bagScan) >= 0.8 else { return }
@@ -269,14 +270,12 @@ final class ExpMonitor: ObservableObject {
         _ = await grabBag(locator, g, win)
     }
     // 双复核
-    /// 背包 Etc 页最后看到的一屏
-    @Published private(set) var etcBag: [String: Int] = [:]
     private var bagBook = BagBook(), glyphLast = "", glyphSeen: [String: Date] = [:]
     /// 没有图标资料时：靠“捡了几个、哪格多了几个”认格子
     private static let learnURL = ExpMonitor.base.appendingPathComponent("bagprints.json")
     private var learn: BagLearn = (try? Data(contentsOf: ExpMonitor.learnURL)).flatMap { try? JSONDecoder().decode(BagLearn.self, from: $0) } ?? BagLearn()
     private func notePick(_ name: String, _ n: Int, _ text: String = "") {
-        guard ItemPrints.shared.count == 0, n > 0 else { return }
+        guard n > 0 else { return }
         let tab = text.contains("(Etc") ? "Etc" : text.contains("(Use") ? "Use" : text.contains("(Equip") ? "Equip" : nil
         learn.use(model.name); learn.pick(name, n, tab: tab, at: Date())
     }
@@ -339,26 +338,16 @@ final class ExpMonitor: ObservableObject {
             guard let c = at[i] else { return .init(nil, 0) }
             if c.empty { return .init("", 0) }
             guard let n = c.names.first else { return .init(nil, 0) }
-            // 没有物品表（公开版）：靠取过的图标认出来的，哪一页看捡的时候提示写的
-            if ItemDB.shared.items.isEmpty {
-                if let k = learn.tabOf(n) { cats[k, default: 0] += 1 }
-                guard let q = nums.first(where: { $0.x * 2 >= c.x - 4 && $0.x * 2 < c.x + 60 && $0.y * 2 > c.y + 20 && $0.y * 2 < c.y + 66 }) else { return .init(nil, 0) }
-                return .init(n, q.value)
-            }
-            guard let e = ItemDB.shared.exact(n) else { return .init(nil, 0) }
-            for k in e.cat ?? [] { cats[k, default: 0] += 1 }
-            // 装备没有数量；别的没读到数就算没看清
-            if e.cat?.contains("Equip") == true { return .init(n, 1) }
+            // 靠取过的图标认出来的，哪一页看捡的时候提示写的
+            if let k = learn.tabOf(n) { cats[k, default: 0] += 1 }
             guard let q = nums.first(where: { $0.x * 2 >= c.x - 4 && $0.x * 2 < c.x + 60 && $0.y * 2 > c.y + 20 && $0.y * 2 < c.y + 66 }) else { return .init(nil, 0) }
             return .init(n, q.value)
         }
         guard let cat = cats.max(by: { $0.value < $1.value })?.key else { return }
         apply(bagBook.see(list, cat: cat, at: Date()), "背包")
-        if cat == "Etc" { let b = bagBook.seen("Etc"); if b != etcBag { etcBag = b } }
     }
     func questCounts(_ l: [(String, Int)]) {
-        if ItemPrints.shared.count == 0 { for (w, n) in l { learn.total(w, n, at: Date()) } }
-        for (raw, n) in l { if let e = ItemDB.shared.title(raw)?.entry, !NavDB.shared.hasMob(e.en), let f = bagBook.track(e.en, n, at: Date()) { apply([f], "任务追踪") } }
+        for (w, n) in l { learn.total(w, n, at: Date()) }
     }
     private func apply(_ fixes: [BagBook.Fix], _ from: String) {
         for f in fixes {
@@ -369,7 +358,7 @@ final class ExpMonitor: ObservableObject {
     }
     private func grabBag(_ locator: GameWindowLocator, _ g: GameWindowInfo, _ r: CGRect) async -> Bool {
         guard r.width > 60, r.height > 60, let img = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }) else { return false }
-        let want = IconStore.shared.wanted, learn = ItemPrints.shared.count == 0 ? self.learn : nil
+        let want = IconStore.shared.wanted, learn: BagLearn? = self.learn
         // 游戏的手形鼠标会被一起截到：离鼠标近的格子不取
         let o = g.frameTopLeft.origin, m = Coords.toTopLeft(NSEvent.mouseLocation)
         let mx = Int(m.x - o.x - r.minX) * 2, my = Int(m.y - o.y - r.minY) * 2
@@ -391,7 +380,7 @@ final class ExpMonitor: ObservableObject {
         let log = "\(cells.count) 格 认出 \(cells.filter { !$0.names.isEmpty }.count) 样"
         if log != bagSeenLog { bagSeenLog = log; trace("bag: \(Int(g.frameTopLeft.width))x\(Int(g.frameTopLeft.height)) \(log)，新取 \(got.count) 个图标") }
         IconStore.shared.offerBag(got)
-        if cells.count >= 18 { checkBag(cells, nums); if ItemPrints.shared.count == 0 { learnBag(cells, nums) } }
+        if cells.count >= 18 { checkBag(cells, nums); learnBag(cells, nums) }
         // 整页（5 列 6 行）都看到才定位置
         if cells.count >= 18 {
             let x = r.minX + CGFloat(cells.map(\.x).min()! / 2), y = r.minY + CGFloat(cells.map(\.y).min()! / 2)
@@ -410,7 +399,6 @@ final class ExpMonitor: ObservableObject {
     private var bulk: [(name: String, n: Int, t: Date, map: String?)] = []
     /// 公开版：以前逐像素读到过、或取过图标的东西
     private func seenNames() -> [String] {
-        guard ItemDB.shared.items.isEmpty else { return [] }
         // 攻略站的物品名单（知识包）也算见过的：只读到半截、错一两个字母时能补全
         return Array(Set(hunt.maps.values.flatMap(\.drops.keys)).union(IconStore.shared.names).union(ItemNames.all))
     }
@@ -418,19 +406,15 @@ final class ExpMonitor: ObservableObject {
     private var looseAt: [String: Date] = [:], spellSeen: [String: (name: String, at: Date)] = [:]
     private func picked(_ text: String) -> (name: String, n: Int)? {
         let exact = glyphSeen[text] != nil, now = Date()
-        guard ItemDB.shared.items.isEmpty else {
-            guard let i = ItemDB.shared.pickedName(text, exact: exact) else { return nil }
-            return big(i, text, exact)
-        }
         if exact {
-            guard let i = ItemDB.shared.pickedName(text, exact: true, known: Array(Set(hunt.maps.values.flatMap(\.drops.keys)).union(IconStore.shared.names))) else { return nil }
+            guard let i = ItemDB.pickedName(text, exact: true, known: Array(Set(hunt.maps.values.flatMap(\.drops.keys)).union(IconStore.shared.names))) else { return nil }
             // 刚才这一条已经按认花的记过
             if let t = looseAt[i.name], now.timeIntervalSince(t) < 4 { looseAt[i.name] = nil; return nil }
             exactAt[i.name] = now
             return i
         }
         let known = seenNames()
-        var hit = ItemDB.shared.pickedName(text, exact: false, known: known) ?? ItemDB.looseEarned(text, known: known)
+        var hit = ItemDB.pickedName(text, exact: false, known: known) ?? ItemDB.looseEarned(text, known: known)
         // 没见过的名字：两次读到同样的、而且拼得对
         if hit == nil, let s = ItemDB.spelled(text) {
             let old = spellSeen[s.key]
@@ -455,7 +439,7 @@ final class ExpMonitor: ObservableObject {
         guard !bulk.isEmpty else { return }
         let now = Date()
         bulk.removeAll { b in
-            let again = now.timeIntervalSince(b.t) > 0.3 && seen.contains { l in HuntLog.item(l.text).map { $0.n == b.n && ItemDB.shared.pickedName(l.text, exact: false, known: [b.name])?.name == b.name } ?? false }
+            let again = now.timeIntervalSince(b.t) > 0.3 && seen.contains { l in HuntLog.item(l.text).map { $0.n == b.n && ItemDB.pickedName(l.text, exact: false, known: [b.name])?.name == b.name } ?? false }
             guard again || now.timeIntervalSince(b.t) > 2.5 else { return false }
             let n = bagBook.pick(b.name, again ? b.n : 1, at: now)
             if n > 0 { if let k = b.map { hunt.drop(b.name, n, map: k); huntDirty = true }; model.gotItem(b.name, n); notePick(b.name, n) }
@@ -482,7 +466,7 @@ final class ExpMonitor: ObservableObject {
         }
     }
     init() {
-        if let d = try? Data(contentsOf: bookURL), var b = try? JSONDecoder().decode(PriceBook.self, from: d) { if ItemDB.shared.items.isEmpty { b.clean() }; book = b }
+        if let d = try? Data(contentsOf: bookURL), var b = try? JSONDecoder().decode(PriceBook.self, from: d) { b.clean(); book = b }
         IconStore.shared.clean()
         load()
     }
@@ -523,10 +507,7 @@ final class ExpMonitor: ObservableObject {
         let d = ledger.confirm(v.0, at: shot, shop: shop, stall: stall, travel: cx[2], store: &model.mesoStore)
         let u = (model.mesoStore.other ?? [:]).values.reduce(0, +) - o0 - (model.mesoStore.unknownOut - l0)
         // 刚和 NPC 说过话，多出来的正好是这里某个任务的奖励（聊天那句没认到）
-        if u > 0, Date().timeIntervalSince(npcAt) < 180, let m = mapNow(), let r = NavDB.shared.reward(in: m, atMost: u), model.mesoStore.moveToQuest(r, at: shot) {
-            trace("meso: \(u) 里 \(r) 是任务奖励")
-            if u > r { noteUnknown(u - r, since: was) }
-        } else if u != 0 { noteUnknown(u, since: was) }
+        if u != 0 { noteUnknown(u, since: was) }
         if d != 0 || model.mesos != v.0 { trace("meso: 背包 \(v.0)，校正 \(d)") }
         model.mesos = ledger.expected; model.mesoSeen = Date()
         UserDefaults.standard.set(v.0, forKey: key("lastMesos"))
@@ -611,9 +592,11 @@ final class ExpMonitor: ObservableObject {
             .flatMap { d in tiles.map { $0.count == d.count } ?? false ? Int(d) : nil }.flatMap { (1...250).contains($0) ? $0 : nil }
         if let t = tiles, let v = t.value ?? ocrLevel {
             levelSeen = levelSeen?.0 == v ? (v, levelSeen!.1 + 1) : (v, 1)
+            if model.level != v, [1, 10].contains(levelSeen!.1) { trace("exp: 等级读到 \(v)（记录是 \(model.level ?? 0)，字形\(t.sure ? "核实过" : "有推的")），连着第 \(levelSeen!.1) 次") }
             // 核实过的字形：连着两次一样就算，也能改掉以前认错的。推的字形、靠文字识别的：不知道等级，或现在的位数明显不对才用
             let wrong = model.level.map { String($0).count != t.count } ?? true
-            if model.level != v, t.sure ? levelSeen!.1 >= 2 : wrong && levelSeen!.1 >= 3 { trace("exp: 等级 \(model.level ?? 0) → \(v)\(t.sure ? "" : "（没全核实）")"); model.level = v }
+            // 推的字形连着 10 次（约一分钟）都认成同一个数也算：别处升了级回来，16 → 19 位数一样，原来永远改不过来
+            if model.level != v, t.sure ? levelSeen!.1 >= 2 : wrong && levelSeen!.1 >= 3 || levelSeen!.1 >= 10 { trace("exp: 等级 \(model.level ?? 0) → \(v)\(t.sure ? "" : "（没全核实）")"); model.level = v }
         }
         // 职业：状态栏左边两行里上面那行（下面是角色名）；连着两次一样才换
         if let j = lines.filter({ $0.minX < 0.3 && ($0.minY + $0.maxY) / 2 < 0.64 }).compactMap({ JobName.match($0.text) }).first {
@@ -1150,12 +1133,6 @@ private func fmtShort(_ n: Int) -> String {
     return fmt(n)
 }
 
-private func fmtAgo(_ s: Double) -> String {
-    if s < 60 { return "刚刚" }
-    if s < 3600 { return "\(Int(s / 60)) 分钟前" }
-    if s < 86400 { return "\(Int(s / 3600)) 小时前" }
-    return "\(Int(s / 86400)) 天前"
-}
 
 /// 金币图标：照着背包里金币的样子用代码画的像素画（黑边、左上高光、中间枫叶印）
 struct CoinIcon: View {
@@ -1242,7 +1219,7 @@ struct LootStrip: View {
                             }
                         }
                         ForEach(d, id: \.key) { k, n in
-                            ItemTile(n: n, fresh: fresh[.item(k)], help: "\(ItemDB.shared.exact(k)?.zh ?? k)（\(k)）×\(n)") { ItemIconView(name: k, fallback: ItemDB.shared.exact(k)?.zh ?? k) }
+                            ItemTile(n: n, fresh: fresh[.item(k)], help: "\(ItemNames.zh(k) ?? k)（\(k)）×\(n)") { ItemIconView(name: k, fallback: ItemNames.zh(k) ?? k) }
                         }
     }
     var body: some View {
@@ -1271,6 +1248,9 @@ struct LootStrip: View {
             VStack(alignment: .trailing, spacing: 1) {
                 Text("\(d.count) 种 \(open ? "▾" : "▸")").fontWeight(.bold).foregroundStyle(Color.mText)
                 Text("杀 \(s.kills) 只").foregroundStyle(Color.mSub)
+                // 这一小时捡的东西卖店约值多少（自己读到的价钱优先，再用资料里的卖价）
+                let v = model.book.value(s.drops)
+                if v.mesos > 0 { Text("值 \(v.mesos)").foregroundStyle(Color.mSub).help("这一小时捡的东西卖给 NPC 商店约值 \(v.mesos) 金币" + (v.unknown > 0 ? "（\(v.unknown) 种不知道卖价）" : "")) }
             }
             .font(.system(size: 10)).monospacedDigit().lineLimit(1).fixedSize().frame(height: 32)
             .contentShape(Rectangle()).onTapGesture { open.toggle() }.help(open ? "点一下收起" : "最近一小时捡到的。点一下全部展开")
@@ -1386,18 +1366,13 @@ struct PixelNumber: View {
     }
 }
 
-/// 图标从哪来：自带的文件（自用版）；没有、或打开“只从画面取”时，用从自己画面上取到、存在本机的小图标
+/// 物品小图标：从自己画面上取到、存在本机的（MoguHelper/图标/，不上传）
 @MainActor
 final class IconStore: ObservableObject {
     static let shared = IconStore()
     @Published private(set) var version = 0
     private let dir = ExpMonitor.base.appendingPathComponent("图标")
     private var grabbed: [String: Data] = [:], fromBag: [String: Data] = [:], pending: [String: IconGrab.Icon] = [:]
-    /// 试普通用户模式：不用自带的图标
-    var screenOnly: Bool {
-        get { UserDefaults.standard.bool(forKey: "iconScreenOnly") }
-        set { UserDefaults.standard.set(newValue, forKey: "iconScreenOnly"); ItemIconView.cache = [:]; version += 1 }
-    }
     var names: Set<String> { Set(grabbed.keys).union(fromBag.keys) }
     var count: Int { Set(grabbed.keys).union(fromBag.keys).count }
     private init() {
@@ -1407,9 +1382,9 @@ final class IconStore: ObservableObject {
             if n.hasSuffix(".bag") { fromBag[String(n.dropLast(4))] = d } else { grabbed[n] = d }
         }
     }
-    func png(_ name: String) -> Data? { (screenOnly ? nil : ItemIcons.shared.png(name)) ?? grabbed[Self.file(name)] ?? fromBag[Self.file(name)]
-        // 没有物品表（公开版）：名字被截断、认错一个字母的，对一对取过的
-        ?? (ItemDB.shared.items.isEmpty ? ItemDB.same(Self.file(name), in: Array(Set(grabbed.keys).union(fromBag.keys))).flatMap { grabbed[$0] ?? fromBag[$0] } : nil) }
+    func png(_ name: String) -> Data? { grabbed[Self.file(name)] ?? fromBag[Self.file(name)]
+        // 名字被截断、认错一个字母的，对一对取过的
+        ?? ItemDB.same(Self.file(name), in: Array(Set(grabbed.keys).union(fromBag.keys))).flatMap { grabbed[$0] ?? fromBag[$0] } }
     /// 取到的图标的颜色，算法和快捷栏、商店里一样（右上那块鲜艳的颜色平均）
     private func remove(_ k: String) {
         grabbed[k] = nil; fromBag[k] = nil; ItemIconView.cache[k] = nil
@@ -1418,7 +1393,6 @@ final class IconStore: ObservableObject {
     }
     /// 以前存下的认错名字的
     func clean() {
-        guard ItemDB.shared.items.isEmpty else { return }
         let c = colors(all: true)
         for k in c.keys.sorted() where ItemDB.dedupe(k, color: c[k]!, among: c.filter { $0.key != k }).use != k { remove(k) }
     }
@@ -1438,7 +1412,6 @@ final class IconStore: ObservableObject {
         }
     }
     func colors(all: Bool = false) -> [String: [Int]] {
-        guard ItemIcons.shared.count == 0 else { return [:] }
         var out: [String: [Int]] = [:]
         for (k, d) in fromBag.merging(grabbed, uniquingKeysWith: { _, b in b }) {
             if let im = NSBitmapImageRep(data: d)?.cgImage, let c = IconGrab.color(im) ?? (all ? [] : nil) { out[k] = c }
@@ -1471,11 +1444,9 @@ final class IconStore: ObservableObject {
         guard pending[k] == icon else { pending[k] = icon; return }
         pending[k] = nil
         guard let im = icon.image, let d = NSBitmapImageRep(cgImage: im).representation(using: .png, properties: [:]) else { return }
-        if ItemDB.shared.items.isEmpty {
-            let x = ItemDB.dedupe(k, color: IconGrab.color(im) ?? [], among: colors(all: true))
-            guard x.use == k else { return }       // 名字认错的，正确的已经有了
-            for o in x.drop { remove(o) }
-        }
+        let x = ItemDB.dedupe(k, color: IconGrab.color(im) ?? [], among: colors(all: true))
+        guard x.use == k else { return }       // 名字认错的，正确的已经有了
+        for o in x.drop { remove(o) }
         grabbed[k] = d
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? d.write(to: dir.appendingPathComponent(k + ".png"), options: .atomic)

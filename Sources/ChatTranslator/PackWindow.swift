@@ -61,39 +61,7 @@ final class PackStore: ObservableObject {
     private func say(_ t: String) { let a = NSAlert(); a.messageText = t; NSApp.activate(ignoringOtherApps: true); a.runModal() }
 }
 
-/// 游戏资料：用户自己准备的文件，只存在本机
-@MainActor
-final class GameDataModel: ObservableObject {
-    @Published private(set) var list = GameData.imported
-    @Published private(set) var changed = false
-    func pick() {
-        let o = NSOpenPanel(); o.title = "选择游戏资料"; o.message = "选资料文件（可以多选），或放着这些文件的文件夹"
-        o.allowsMultipleSelection = true; o.canChooseDirectories = true
-        NSApp.activate(ignoringOtherApps: true)
-        guard o.runModal() == .OK else { return }
-        var files: [URL] = []
-        for u in o.urls {
-            if (try? u.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
-                files += GameData.names.map { u.appendingPathComponent($0 + ".json") }.filter { FileManager.default.fileExists(atPath: $0.path) }
-            } else { files.append(u) }
-        }
-        var ok: [String] = [], bad: [String] = []
-        for f in files {
-            do { let r = try GameData.add(f); ok.append("✓ \(GameData.title[r.name] ?? r.name)：\(r.count) 条") }
-            catch let e as GameData.Failure { bad.append("✗ \(f.lastPathComponent)：\(e.text)") }
-            catch { bad.append("✗ \(f.lastPathComponent)：\(error.localizedDescription)") }
-        }
-        list = GameData.imported; if !ok.isEmpty { changed = true }
-        let a = NSAlert()
-        a.messageText = files.isEmpty ? "没找到资料文件" : ok.isEmpty ? "没有导入" : "已导入，重新打开程序后生效"
-        a.informativeText = files.isEmpty ? "文件名要是 \(GameData.names.joined(separator: "、")) 加 .json。" : (ok + bad).joined(separator: "\n")
-        a.runModal()
-    }
-    func remove(_ n: String) { GameData.remove(n); list = GameData.imported; changed = true }
-}
-
 struct PackView: View {
-    @StateObject private var data = GameDataModel()
     @ObservedObject var store: PackStore
     @ObservedObject var maps: MapCollectModel
     @ObservedObject var exp: ExpMonitor
@@ -105,7 +73,7 @@ struct PackView: View {
         return MoguPack(maps: maps.maps, drops: exp.hunt.maps.mapValues { $0.drops }, npcs: maps.met.maps.mapValues { $0.mapValues(\.list) }, day: f.string(from: Date()))
     }
     private func name(_ p: MoguPack, _ k: String) -> String { p.maps[k].map { "\($0.name)（\($0.street)）" } ?? k }
-    private func zh(_ n: String) -> String { (ItemDB.shared.exact(n)?.zh ?? ItemNames.zh(n)).map { "\($0) \(n)" } ?? n }
+    private func zh(_ n: String) -> String { ItemNames.zh(n).map { "\($0) \(n)" } ?? n }
     var body: some View {
         let mine = own, all = MoguPack.merged(own: mine, store.packs.map(\.pack))
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
@@ -124,7 +92,7 @@ struct PackView: View {
                     if p.id == PackStore.bundledId {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("攻略整理（随程序附带）：\(p.pack.maps.count) 张图的连接").font(.system(size: 11))
-                            Text("整理自 maplestory-classic.com，原始数据 OSMS Data Explorer（CC BY 4.0），有改动。你自己走过、看到的优先。").font(.system(size: 10)).foregroundStyle(.secondary)
+                            Text("数据来自 OSMS Data Explorer（CC BY 4.0，@ohmi 整理），有改动。你自己走过、看到的优先。").font(.system(size: 10)).foregroundStyle(.secondary)
                         }
                         Spacer()
                     } else {
@@ -134,20 +102,11 @@ struct PackView: View {
                 }
             }
             Divider()
-            HStack {
-                Text("游戏资料").font(.system(size: 12, weight: .semibold))
-                Text(data.changed ? "重新打开程序后生效" : data.list.isEmpty ? "没有导入" : "已导入 \(data.list.count) 种").font(.system(size: 11)).foregroundStyle(data.changed ? Color.orange : Color.secondary)
-                Spacer(); Button("导入游戏资料…") { data.pick() }
-            }
-            Text("自己准备的资料文件，只存在这台电脑上，不联网、不上传。请确认你有权使用。").font(.system(size: 11)).foregroundStyle(.secondary)
-            ForEach(data.list, id: \.self) { n in
-                HStack { Text(GameData.title[n] ?? n).font(.system(size: 11)); Spacer(); Button("删除") { data.remove(n) }.controlSize(.mini) }
-            }
             Divider()
             TextField("搜地图或东西（英文名）", text: $query)
             if let g = goal {
                 VStack(alignment: .leading, spacing: 3) {
-                    HStack { Text("去 \(name(all, g))").font(.system(size: 12, weight: .bold)); Spacer(); if let nav, NavDB.shared.maps.isEmpty { Button("画面上带路") { nav.setWalk(goal: .init(label: "去 \(name(all, g))", map: g)) }.controlSize(.mini) }; Button("关闭") { goal = nil }.controlSize(.mini) }
+                    HStack { Text("去 \(name(all, g))").font(.system(size: 12, weight: .bold)); Spacer(); if let nav { Button("画面上带路") { nav.setWalk(goal: .init(label: "去 \(name(all, g))", map: g)) }.controlSize(.mini) }; Button("关闭") { goal = nil }.controlSize(.mini) }
                     if let c = maps.current {
                         if let r = all.route(from: c, to: g) {
                             if r.isEmpty { Text("你就在这里。") }

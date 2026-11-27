@@ -25,6 +25,8 @@ public struct WalkedExit: Codable, Sendable, Equatable {
     public var lx: Double? = nil
     /// 在整张小地图里的位置（点）；大图滚动时也准
     public var ax: Double? = nil, ay: Double? = nil
+    /// 隐藏门（看不见蓝圈，要站上去按 ↑），知识包带的
+    public var hid: Bool? = nil
     public init(to: String, door: Bool, fx: Double, fy: Double, n: Int, half: Bool? = nil, lx: Double? = nil) { self.to = to; self.door = door; self.fx = fx; self.fy = fy; self.n = n; self.half = half; self.lx = lx }
 }
 public struct WalkedMap: Codable, Sendable, Equatable {
@@ -36,6 +38,8 @@ public struct WalkedMap: Codable, Sendable, Equatable {
     public var sx: Double? = nil, sy: Double? = nil
     /// 攻略资料里才有：整张图多高（小地图点，1:16）、回城卷回到哪个城（图 key）
     public var h: Double? = nil, town: String? = nil
+    /// 整张小地图的宽、高（点，知识包量的小地图图片尺寸）。旧版没有
+    public var w: Double? = nil, mh: Double? = nil
     /// 走通的门：同一目标图算一个
     public var walked: Int { exits.filter(\.door).count }
     public init(street: String, name: String) { self.street = street; self.name = name }
@@ -95,13 +99,23 @@ public final class MapCollector {
     /// 现在在整张图的哪里
     private var track: MapTrack?
     public private(set) var spot: (x: Double?, y: Double?)?
+    private var hintSx: (k: String, v: Double)?
+    /// 刚自己走出来的“多出多少”和资料推的（日志用，看资料准不准）
+    public var learnedSx: (k: String, v: Double, hint: Double?)?
     private var edgeSpot: (x: Double?, y: Double?)?
+    /// 资料里整张小地图有多宽（点）：图比画面宽时先用它算“比画面多出多少”，不用等走到两头（自己走出来的优先）
+    public var widths: [String: Double] = [:]
     private func follow(_ k: String, _ s: MapSample) {
-        if track == nil { track = MapTrack(sx: maps[k]?.sx, sy: maps[k]?.sy) }
+        if track == nil {
+            let hint = widths[k].map { max(0, $0 - Double(s.view.width)) }
+            track = MapTrack(sx: maps[k]?.sx ?? hint, sy: maps[k]?.sy)
+            if maps[k]?.sx == nil, let h = hint { hintSx = (k, h) } else { hintSx = nil }
+        }
         let r = track!.feed(s)
         // 黄点这一下没看到：滚动照样记着，位置用上一次的会错，先空着
         spot = r
-        if let v = track!.x.spare, maps[k]?.sx.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sx = v }
+        // 只用资料推的、还没自己走出来：不存（存下的要是两头走过算出来的）
+        if let v = track!.x.spare, hintSx?.k != k || abs(hintSx!.v - v) > 0.01, maps[k]?.sx.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sx = v; learnedSx = (k, v, hintSx?.k == k ? hintSx?.v : nil) }
         if let v = track!.y.spare, maps[k]?.sy.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sy = v }
     }
 
@@ -140,7 +154,7 @@ public final class MapCollector {
     }
     static func key(_ street: String, _ name: String) -> String { String(NavDB.norm(street)) + "|" + String(NavDB.norm(name)) + "|" + NavDB.roman(name) }
 
-    /// 导入资料（攻略整理的地图连接、朋友的 .mogu）里的图：key → (街道, 地名)。认花的标题按它纠正（和自用版认图同一套规则）
+    /// 导入资料（攻略整理的地图连接、朋友的 .mogu）里的图：key → (街道, 地名)。认花的标题按它纠正
     public var reference: [String: (street: String, name: String)] = [:]
     /// 认花的标题 → 资料里的图：地名差不多（长名字最多错 3 个字母）、末尾编号一模一样；街道也对得上的优先；两张不同名的一样像就不猜
     public static func snap(street: String, name: String, in ref: [String: (street: String, name: String)]) -> String? {

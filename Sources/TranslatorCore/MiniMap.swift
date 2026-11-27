@@ -1,18 +1,6 @@
-// 小地图：找到地图画面的范围、自己的黄点，换算成地图坐标。只看截图，不碰游戏。
+// 小地图：找到小地图窗口和地图画面的范围，数自己的黄点、绿点、蓝圈（换算在 MapTrack / MapCollector）；游戏画面上的箭头 NavHint。只看截图，不碰游戏。
 import CoreGraphics
 import Foundation
-
-public struct MiniMapReading: Sendable, Equatable {
-    /// 自己的位置（地图坐标）。y 为 nil：地图比小地图高，看不全，上下位置说不准
-    public var x: Double, y: Double?
-    public init(x: Double, y: Double?) { self.x = x; self.y = y }
-    /// 小地图上看到的 NPC（绿点），游戏坐标
-    public var npcs: [NavPoint] = []
-    /// 蓝圈（传送门），游戏坐标
-    public var doors: [NavPoint] = []
-    /// 头上有黄色“!”（有任务可接）的 NPC
-    public var offers: [NavPoint] = []
-}
 
 public enum MiniMap {
     static let ratio = 16.0
@@ -205,116 +193,14 @@ public enum MiniMap {
         }
         return out.map { (x: $0.0, y: $0.1, n: $0.2) }
     }
-    /// 调试、测试用：所有黄点
-    public static func yellowDots(in im: CGImage, scale s: Int) -> [String] {
-        guard let p = Pix(im), let c = canvas(p, s) else { return [] }
-        return dots(p, c, s, minArea: 3, maxArea: 90, yellow).map { String(format: "%.0f,%.0f n=%d", $0.x, $0.y, $0.n) }
-    }
-    /// 测试用：绿点、蓝圈在画面里的位置，和表里算出的位置
-    public static func debugDots(_ im: CGImage, scale s: Int, map: NavMap) -> String {
-        guard let p = Pix(im), let c = canvas(p, s) else { return "无" }
-        let S = Double(s)
-        func f(_ d: [(x: Double, y: Double, n: Int)]) -> String { d.map { String(format: "(%.1f,%.1f n%d)", ($0.x - c.minX) / S, ($0.y - c.minY) / S, $0.n) }.joined() }
-        let k = { (x: Double, y: Double) in String(format: "(%.1f,%.1f)", (x - map.box[0]) / ratio, (y - map.box[1]) / ratio) }
-        return "画面 \(c.width / S)x\(c.height / S) 整张 \(map.mini) 绿 \(f(dots(p, c, s, minArea: 8, maxArea: 60, green))) 蓝 \(f(dots(p, c, s, minArea: 2, maxArea: 90, blue))) 表NPC \(map.npcs.map { k($0[1], $0[2]) }) 表门 \(map.portals.filter { $0[3] == 2 }.map { k($0[1], $0[2]) })"
-    }
     static func yellow(_ c: (Int, Int, Int)) -> Bool { c.0 > 215 && c.1 > 195 && c.2 < 130 && c.0 - c.1 < 45 }
     static func green(_ c: (Int, Int, Int)) -> Bool { c.1 > 190 && c.0 < 110 && c.2 < 110 }
 
     static func blue(_ c: (Int, Int, Int)) -> Bool { c.2 > 150 && c.0 < 90 && c.1 > 90 && c.2 - c.0 > 90 && c.2 - c.1 > 15 && c.2 - c.1 < 90 }
 
-    /// im：含整个小地图的截图（scale 倍）。map：现在这张图。
-    public static func read(_ im: CGImage, scale s: Int, map: NavMap) -> MiniMapReading? {
-        guard let p = Pix(im), let c = canvas(p, s), map.mini.count == 2 else { return nil }
-        let me = dots(p, c, s, minArea: 6, maxArea: 70, yellow)
-            // 自己的黄点大小固定（约 24 平方点）；黄花、黄屋顶也是黄的，取大小最像的
-            .filter { d in
-                guard d.n >= 10 * s * s else { return false }
-                // 地图比画面窄时两边透出游戏背景，那里的黄色不是自己
-                let spare = map.mini[0] - Double(c.width) / Double(s)
-                guard spare <= 4 else { return true }
-                let x = (d.x - Double(c.minX)) / Double(s) + Self.biasX + spare / 2
-                return x > -1.5 && x < map.mini[0] + 1.5
-            }.min { abs($0.n - 24 * s * s) < abs($1.n - 24 * s * s) }
-        guard let me else { return nil }
-        let S = Double(s), viewW = Double(c.width) / S, viewH = Double(c.height) / S
-        let mx = (me.x - Double(c.minX)) / S, my = (me.y - Double(c.minY)) / S
-        // 图标画在脚底上方约 7.4 个小地图像素、偏左约 0.9（用实拍图里的 NPC、传送门核过）
-        let fx = mx + Self.biasX, fy = my + Self.biasY
-        let spareX = map.mini[0] - viewW, spareY = map.mini[1] - viewH
-        // 滚动了多少：比画面小就居中；自己不在正中 → 停在边上；在正中 → 用绿点、蓝圈对位
-        func fixed(_ spare: Double, _ v: Double, _ view: Double) -> Double? {
-            if spare <= 4 { return spare / 2 }
-            return v < view / 2 - 6 ? 0 : v > view / 2 + 6 ? spare : nil
-        }
-        var ox = fixed(spareX, fx, viewW), oy = fixed(spareY, fy, viewH)
-        // 滚动的大图：和整张小地图比，最准
-        if spareX > 4 || spareY > 4, let o = scroll(p, c, s, map: map) {
-            if spareX > 4 { ox = o.0 }
-            if spareY > 4 { oy = o.1 }
-        }
-        if ox == nil || oy == nil {
-            let g = dots(p, c, s, minArea: 8, maxArea: 60, green).map { (($0.x - Double(c.minX)) / S + Self.biasX, ($0.y - Double(c.minY)) / S + Self.biasY) }
-            let b = rings(p, c, s).map { (($0.0 - Double(c.minX)) / S + Self.biasX, ($0.1 - Double(c.minY)) / S + Self.biasY) }
-            func k(_ x: Double, _ y: Double) -> (Double, Double) { ((x - map.box[0]) / ratio, (y - map.box[1]) / ratio) }
-            let npcs = map.npcs.map { k($0[1], $0[2]) }, doors = map.portals.filter { $0[3] == 2 }.map { k($0[1], $0[2]) }
-            if let o = align([(g, npcs), (b, doors)], spareX: max(0, spareX), spareY: max(0, spareY), ox: ox, oy: oy) {
-                ox = ox ?? o.0; oy = oy ?? o.1
-            }
-        }
-        guard let ox else { return nil }
-        let x = fx + ox
-        // 算出来的位置要在图里（刚换图、标题先变时会对不上）
-        guard x > -6, x < map.mini[0] + 6 else { return nil }
-        var out = MiniMapReading(x: x * ratio + map.box[0], y: oy.map { (fy + $0) * ratio + map.box[1] })
-        if let oy {
-            let green = dots(p, c, s, minArea: 8, maxArea: 60, green)
-            out.npcs = green.map {
-                NavPoint(x: (($0.x - Double(c.minX)) / S + Self.biasX + ox) * ratio + map.box[0], y: (($0.y - Double(c.minY)) / S + Self.biasY + oy) * ratio + map.box[1])
-            }
-            out.doors = rings(p, c, s).map {
-                NavPoint(x: (($0.0 - Double(c.minX)) / S + Self.biasX + ox) * ratio + map.box[0], y: (($0.1 - Double(c.minY)) / S + Self.biasY + oy) * ratio + map.box[1])
-            }
-            out.offers = zip(green, out.npcs).filter { offered(p, $0.0.x, $0.0.y, s) }.map(\.1)
-        }
-        return out
-    }
     static let biasX = 0.9, biasY = 7.4
 
-    /// 绿点正上方有没有黄色的“!”
-    static func offered(_ p: Pix, _ x: Double, _ y: Double, _ s: Int) -> Bool {
-        var n = 0
-        for yy in max(0, Int(y) - 11 * s)...max(0, Int(y) - 3 * s) { for xx in max(0, Int(x) - 2 * s)...min(p.w - 1, Int(x) + 2 * s) {
-            let c = p.rgb(xx, yy)
-            if c.0 > 215, c.1 > 140, c.2 < 90 { n += 1 }
-        } }
-        return n >= 3 * s * s
-    }
 
-    /// 几张同名的图是哪一张：传送门、NPC 点对得最好的；分不出高下返回 nil。只分整张都放得下的小图
-    public static func which(_ im: CGImage, scale s: Int, of maps: [NavMap]) -> Int? {
-        guard let p = Pix(im), let c = canvas(p, s) else { return nil }
-        let S = Double(s)
-        // 小图的小地图画面正好和图一样高：只有一张高度对得上就是它（点会被自己的黄点压住，高度不会）
-        let tall = maps.filter { $0.mini.count == 2 && abs($0.mini[1] - Double(c.height) / S) <= 1.6 }
-        if tall.count == 1, maps.allSatisfy({ m in m.id == tall[0].id || (m.mini.count == 2 && abs(m.mini[1] - tall[0].mini[1]) >= 4) }) { return tall[0].id }
-        let g = dots(p, c, s, minArea: 8, maxArea: 60, green).map { (($0.x - Double(c.minX)) / S + biasX, ($0.y - Double(c.minY)) / S + biasY) }
-        let b = rings(p, c, s).map { (($0.0 - Double(c.minX)) / S + biasX, ($0.1 - Double(c.minY)) / S + biasY) }
-        guard g.count + b.count >= 2 else { return nil }
-        let scored = maps.compactMap { m -> (Int, Int)? in
-            guard m.mini.count == 2 else { return nil }
-            let sx = m.mini[0] - Double(c.width) / S, sy = m.mini[1] - Double(c.height) / S
-            // 画面比这张图小，位置算不准：不给分
-            guard sx <= 4, sy <= 4 else { return (m.id, 0) }
-            func hit(_ d: (Double, Double), _ x: Double, _ y: Double) -> Bool {
-                abs(d.0 + sx / 2 - (x - m.box[0]) / ratio) <= 3.5 && abs(d.1 + sy / 2 - (y - m.box[1]) / ratio) <= 5
-            }
-            let n = b.filter { d in m.portals.contains { $0[3] == 2 && hit(d, $0[1], $0[2]) } }.count + g.filter { d in m.npcs.contains { hit(d, $0[1], $0[2]) } }.count
-            return (m.id, n)
-        }.sorted { $0.1 > $1.1 }
-        guard scored.count == maps.count, scored.count >= 2, scored[0].1 >= 2, scored[0].1 > scored[1].1 else { return nil }
-        return scored[0].0
-    }
 
     /// 蓝圈（传送门）的中心：同一个圈会断成几块，挨着的并起来
     static func rings(_ p: Pix, _ c: CGRect, _ s: Int) -> [(Double, Double)] {
@@ -330,28 +216,6 @@ public enum MiniMap {
         }
     }
 
-    /// 看到的点和表里的点对位：让最多的点对上的滚动量；分不出高下返回 nil
-    static func align(_ sets: [(seen: [(Double, Double)], known: [(Double, Double)])], spareX: Double, spareY: Double, ox: Double?, oy: Double?) -> (Double, Double)? {
-        let tol = 2.6
-        var cands: [(Double, Double)] = []
-        for st in sets { for d in st.seen { for k in st.known {
-            let x = k.0 - d.0, y = k.1 - d.1
-            if x < -tol || x > spareX + tol || y < -tol || y > spareY + tol { continue }
-            if let ox, abs(x - ox) > tol { continue }
-            if let oy, abs(y - oy) > tol { continue }
-            cands.append((x, y))
-        } } }
-        func score(_ o: (Double, Double)) -> Int {
-            sets.reduce(0) { a, st in a + st.seen.filter { d in st.known.contains { abs($0.0 - d.0 - o.0) <= tol && abs($0.1 - d.1 - o.1) <= tol } }.count }
-        }
-        let scored = cands.map { ($0, score($0)) }
-        guard let top = scored.map(\.1).max() else { return nil }
-        let best = scored.filter { $0.1 == top }.map(\.0)
-        let xs = best.map(\.0), ys = best.map(\.1)
-        // 一样好的几个差得远：分不清
-        guard xs.max()! - xs.min()! <= 6, ys.max()! - ys.min()! <= 6 else { return nil }
-        return (xs.reduce(0, +) / Double(xs.count), ys.reduce(0, +) / Double(ys.count))
-    }
 }
 
 /// 箭头该指哪、写什么
@@ -374,101 +238,9 @@ public struct NavHint: Sendable, Equatable {
         return (head, tail)
     }
 
-    /// 这个点现在在不在画面里。镜头跟着自己走，到地图边就停；view 是游戏画面的大小（不含标题栏）
-    static func inView(_ p: NavPoint, me: MiniMapReading, map: NavMap, view: CGSize) -> Bool {
-        let w = Double(view.width), h = Double(view.height)
-        func center(_ m: Double, _ lo: Double, _ hi: Double, _ len: Double) -> Double { hi - lo <= len ? (lo + hi) / 2 : min(max(m, lo + len / 2), hi - len / 2) }
-        guard w > 0, h > 0, map.box[2] > map.box[0], abs(p.x - center(me.x, map.box[0], map.box[2], w)) < w / 2 - 40 else { return false }
-        // 图不比画面高：上下都看得到
-        if map.box[3] - map.box[1] <= h + 2 { return true }
-        guard let y = me.y else { return false }
-        // 镜头上下的位置说不太准，底下又有状态栏、聊天框：留宽一点
-        let d = p.y - center(y, map.box[1], map.box[3], h)
-        return d > -(h / 2 - 90) && d < h / 2 - 120
-    }
 
-    /// me 为 nil（没认出自己在哪）时，只有目标贴着地图边才给方向
-    public static func make(_ r: NavRoute, me: MiniMapReading?, map: NavMap, view: CGSize? = nil) -> NavHint {
-        var action: String
-        switch r.kind {
-        case .portalUp: action = "进传送门"
-        case .portalAuto: action = "走进传送点"
-        case .hidden: action = "进隐藏传送点"
-        case .npc: action = r.npcName.isEmpty ? "找 NPC" : "找 \(r.npcName)\(r.ride)"
-        case .mob where !r.next.isEmpty: action = "找 \(r.npcName)"
-        case .mob: return NavHint(dir: .here, text: r.steps.first ?? "就在这张图")
-        case .unknown: return NavHint(dir: .none, text: r.steps.first ?? "")
-        }
-        guard let me else {
-            if let t = r.next.first, r.next.count == 1, map.box[2] > map.box[0] {
-                let f = (t.x - map.box[0]) / (map.box[2] - map.box[0])
-                if f < 0.12 { return NavHint(dir: .left, text: "往最左边，\(action)\(r.kind == .portalUp ? "按 ↑" : "")") }
-                if f > 0.88 { return NavHint(dir: .right, text: "往最右边，\(action)\(r.kind == .portalUp ? "按 ↑" : "")") }
-            }
-            return NavHint(dir: .none, text: r.steps.first ?? "")
-        }
-        // 上下差得多的要绕，算远一点
-        func far(_ t: NavPoint) -> Double { abs(t.x - me.x) + (me.y.map { abs(t.y - $0) * 1.5 } ?? 0) }
-        guard let t0 = r.next.min(by: { far($0) < far($1) }) else { return NavHint(dir: .none, text: r.steps.first ?? "") }
-        // 同一张图里走隐藏传送点近得多：先指那个入口
-        var t = t0
-        if r.kind != .hidden, let y = me.y, let w = Warps.first(map, from: NavPoint(x: me.x, y: y), to: t0) {
-            t = NavPoint(x: w[0], y: w[1]); action = w[4] == 3 ? "走进隐藏传送点" : "进隐藏传送点（到\(w[3] < w[1] - 110 ? "上面" : w[3] > w[1] + 110 ? "下面" : w[2] < w[0] ? "左边" : "右边")）"
-        }
-        let viaWarp = t != t0
-        let dx = t.x - me.x, dy = me.y.map { t.y - $0 }
-        // 上下差得多：斜着指
-        // 找 NPC：出现在画面里就算找到，不用站到跟前
-        if r.kind == .npc || r.kind == .mob, !viaWarp, let view, inView(t, me: me, map: map, view: view) {
-            let h = abs(dx) < 48 ? "" : dx < 0 ? "左" : "右", v = dy.map { abs($0) < 110 ? "" : $0 < 0 ? "上" : "下" } ?? ""
-            let side = h + v
-            let at = side.isEmpty ? "旁边" : side.count == 2 ? side + "方" : side + "边"
-            if !r.ride.isEmpty { return NavHint(dir: .here, text: "点 \(r.npcName) \(r.ride)（在你\(at)）") }
-            if r.kind == .mob { return NavHint(dir: .here, text: "到了，\(r.npcName) 会在你\(at)刷新") }
-            return NavHint(dir: .here, text: "就在画面里，\(r.npcName.isEmpty ? "NPC" : r.npcName) 在你\(at)")
-        }
-        let level = dy.map { abs($0) < 110 ? "" : $0 < 0 ? "上" : "下" } ?? ""
-        // 上下有两个门、左右位置差不多，又不知道自己在哪层：说清楚是上面那个还是下面那个
-        if dy == nil, abs(dx) < 200, r.kind != .npc, r.kind != .mob, r.kind != .hidden, let o = map.portals.first(where: { $0[3] >= 0 && abs($0[1] - t.x) < 260 && abs($0[2] - t.y) > 150 }) {
-            return NavHint(dir: t.y < o[2] ? .up : .down, text: "就在这一带，进\(t.y < o[2] ? "上面" : "下面")那个传送门（别进\(t.y < o[2] ? "下面" : "上面")的）")
-        }
-        if abs(dx) < 48 {
-            guard let dy, abs(dy) >= 110 else { return NavHint(dir: .here, text: viaWarp ? "到了，按 ↑ 试试，\(action)" : r.kind == .npc ? (r.ride.isEmpty ? "就在这里" : "点 \(r.npcName) \(r.ride)") : r.kind == .portalAuto || r.kind == .mob && !viaWarp ? "就在这里" : "到了，按 ↑ 进去") }
-            return NavHint(dir: dy < 0 ? .up : .down, text: dy < 0 ? "往上，\(action)" : "往下，\(action)")
-        }
-        let d = abs(dx) / 800
-        let dist = d < 0.5 ? "很近" : String(format: "约 %.1f 屏", d)
-        let dir: Dir = level == "上" ? (dx < 0 ? .upLeft : .upRight) : level == "下" ? (dx < 0 ? .downLeft : .downRight) : (dx < 0 ? .left : .right)
-        return NavHint(dir: dir, text: "往\(dx < 0 ? "左" : "右")\(level)，\(action)（\(dist)）")
-    }
 }
 
-/// 画面上自己的名牌
-public enum NameTag {
-    /// 名牌中心在截图里的横向位置（0~1）。旁边的名牌、宠物名可能连成一行（“Snail PlayerOne”），按字的位置算
-    public static func find(_ lines: [OCRLine], name: String) -> Double? {
-        let key = name.lowercased()
-        guard key.count >= 3 else { return nil }
-        var best: (d: Int, x: Double)?
-        for l in lines {
-            let t = Array(l.text.lowercased())
-            for n in [key.count, key.count + 1, key.count - 1] where t.count >= n {
-                for i in 0...(t.count - n) {
-                    let part = Array(t[i..<(i + n)])
-                    let d = Fuzzy.distance(part, Array(key), limit: 3)
-                    // 短名字只许错一个，长的两个（W 常认成 yv）
-                    guard d <= (key.count >= 7 ? 2 : 1) else { continue }
-                    // 前后要是边界，别从别人的长名字里截出来
-                    if i > 0, t[i - 1].isLetter || t[i - 1].isNumber { continue }
-                    if i + n < t.count, t[i + n].isLetter || t[i + n].isNumber { continue }
-                    let x = l.minX + (Double(i) + Double(n) / 2) / Double(t.count) * (l.maxX - l.minX)
-                    if best == nil || d < best!.d { best = (d, x) }
-                }
-            }
-        }
-        return best?.x
-    }
-}
 
 /// 名牌的笔画图案（点阵）：认准一次后照着找，不再认字
 public struct TagShape: Codable, Sendable, Equatable {

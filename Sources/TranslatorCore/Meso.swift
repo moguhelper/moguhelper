@@ -236,7 +236,7 @@ public struct PickupTracker: Sendable {
     static func clear(_ l: Line) -> Bool {
         guard !l.text.isEmpty else { return false }
         if HuntLog.killExp(l.text) != nil { return true }
-        return ItemDB.shared.pickedName(l.text, exact: true) != nil
+        return ItemDB.pickedName(l.text, exact: true) != nil
     }
     /// 两次识别（去背景的、原图的）合并：同一高度只留一条，数字认全的优先
     public static func combine(_ a: [Line], _ b: [Line]) -> [Line] {

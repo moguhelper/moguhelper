@@ -14,6 +14,8 @@ public struct MoguPack: Codable, Sendable, Equatable {
     public var npcs: [String: [String: [Double]]]? = nil
     /// 地图 key → 怪物英文名 → [等级（0 = 不知道）, 名牌看到几次, 打了几只]。旧版没有
     public var mobs: [String: [String: [Int]]]? = nil
+    /// 地图 key → 怪物英文名 → 刷新点 [整张小地图里的 x, y]（知识包带的，OSMS Data Explorer）。旧版没有
+    public var spawns: [String: [String: [[Double]]]]? = nil
 
     public enum Failure: Error, Equatable { case tooBig, notPack, newer, empty
         public var text: String {
@@ -57,12 +59,13 @@ public struct MoguPack: Codable, Sendable, Equatable {
         func far(_ v: Double) -> Bool { v.isFinite && abs(v) < 5000 }
         var p = self
         p.day = Self.ok(day, 10) ? day : ""
-        p.maps = [:]; p.drops = [:]; p.npcs = nil; p.mobs = nil
+        p.maps = [:]; p.drops = [:]; p.npcs = nil; p.mobs = nil; p.spawns = nil
         for (k, m) in maps.prefix(3000) where Self.ok(k, 130) && Self.ok(m.street, 60) && Self.ok(m.name, 60) && k.split(separator: "|", omittingEmptySubsequences: false).count == 3 {
             var x = m
             x.doors = min(12, max(0, m.doors))
             if let v = x.sx, !far(v) { x.sx = nil }; if let v = x.sy, !far(v) { x.sy = nil }
             if let v = x.h, !far(v) || v <= 0 { x.h = nil }
+            if let v = x.w, !far(v) || v <= 20 { x.w = nil }; if let v = x.mh, !far(v) || v <= 10 { x.mh = nil }
             if let t = x.town, maps[t] == nil || t == k { x.town = nil }
             x.exits = Array(m.exits.filter { $0.door && $0.to != k && maps[$0.to] != nil && unit($0.fx) && unit($0.fy) && ($0.lx.map(unit) ?? true) }.prefix(40))
             for i in x.exits.indices { x.exits[i].n = min(999, max(1, x.exits[i].n)); if let v = x.exits[i].ax, !far(v) { x.exits[i].ax = nil }; if let v = x.exits[i].ay, !far(v) { x.exits[i].ay = nil } }
@@ -87,6 +90,12 @@ public struct MoguPack: Codable, Sendable, Equatable {
             if !g.isEmpty { seen[k] = Dictionary(uniqueKeysWithValues: g.sorted { $0.key < $1.key }.prefix(40).map { ($0.key, $0.value) }) }
         }
         if !seen.isEmpty { p.mobs = seen }
+        var sp: [String: [String: [[Double]]]] = [:]
+        for (k, d) in spawns ?? [:] where p.maps[k] != nil {
+            let g = d.filter { Self.ok($0.key, 30) && !$0.value.isEmpty }.mapValues { Array($0.filter { $0.count == 2 && $0.allSatisfy(far) }.prefix(60)) }.filter { !$0.value.isEmpty }
+            if !g.isEmpty { sp[k] = Dictionary(uniqueKeysWithValues: g.sorted { $0.key < $1.key }.prefix(40).map { ($0.key, $0.value) }) }
+        }
+        if !sp.isEmpty { p.spawns = sp }
         return p
     }
     /// 几份合在一起看：自己的优先，别人的补上没有的门；捡到的数取最多的一份（同一份导两次不会翻倍）
@@ -96,6 +105,7 @@ public struct MoguPack: Codable, Sendable, Equatable {
             for (k, m) in p.maps {
                 guard o.maps[k] != nil else { o.maps[k] = m; continue }
                 if o.maps[k]!.h == nil { o.maps[k]!.h = m.h }
+                if o.maps[k]!.w == nil { o.maps[k]!.w = m.w; o.maps[k]!.mh = m.mh }
                 if o.maps[k]!.town == nil { o.maps[k]!.town = m.town }
                 // 自己走过的门没记下整张图里的位置：用资料里的补上（大图上下也能指）
                 for i in o.maps[k]!.exits.indices where o.maps[k]!.exits[i].ax == nil {
@@ -105,10 +115,63 @@ public struct MoguPack: Codable, Sendable, Equatable {
             }
             for (k, d) in p.npcs ?? [:] { var n = o.npcs ?? [:]; n[k, default: [:]].merge(d) { a, _ in a }; o.npcs = n }
             for (k, d) in p.drops { o.drops[k, default: [:]].merge(d) { max($0, $1) } }
+            for (k, d) in p.spawns ?? [:] { var n = o.spawns ?? [:]; n[k, default: [:]].merge(d) { a, _ in a }; o.spawns = n }
             // 怪：等级用自己的，次数取多的那份
             for (k, d) in p.mobs ?? [:] { var n = o.mobs ?? [:]; n[k, default: [:]].merge(d) { a, b in [a[0] > 0 ? a[0] : b[0], max(a[1], b[1]), max(a[2], b[2])] }; o.mobs = n }
         }
         return o
+    }
+
+    /// 整张小地图有多宽（点）：门、NPC 的整图位置 ÷ 左右比例，取中间值
+    public func width(_ k: String) -> Double? {
+        // 量过小地图图片的最准（Henesys 实测 431，门的位置推出来是 445）
+        if let w = maps[k]?.w { return w }
+        let r = (maps[k]?.exits ?? []).compactMap { e in e.ax.flatMap { e.fx > 0.08 ? $0 / e.fx : nil } } + (npcs?[k] ?? [:]).values.compactMap { $0.count == 3 && $0[0] > 0.08 ? $0[1] / $0[0] : nil }
+        return r.isEmpty ? nil : r.sorted()[r.count / 2]
+    }
+    /// 这种怪在这张图刷得最密的地方（整图位置）：周围 25 点内刷新点最多的那个
+    public func spawnSpot(_ mob: String, in k: String) -> (x: Double, y: Double)? {
+        guard let pts = spawns?[k]?[mob], !pts.isEmpty else { return nil }
+        let best = pts.max { a, b in
+            pts.filter { hypot($0[0] - a[0], $0[1] - a[1]) < 25 }.count < pts.filter { hypot($0[0] - b[0], $0[1] - b[1]) < 25 }.count
+        }!
+        return (best[0], best[1])
+    }
+
+    // MARK: 资料和自己走出来的对一对（用户定：用开源资料，用的时候发现差异就修正）
+    /// 自己走过的门在小地图上的位置 - 资料里同一个门的位置。上下：所有图一起取中间值（人物图标画在脚上方，各图都差约 10 点）；
+    /// 左右：这张图有两次以上、彼此差不到 3 点的才算（同一张目标图几个门时会对错门）
+    public static func offsets(own: MoguPack, data: MoguPack) -> (dy: Double?, perMap: [String: (dx: Double?, dy: Double?)]) {
+        var ys: [Double] = [], per: [String: (xs: [Double], ys: [Double])] = [:]
+        for (k, m) in own.maps {
+            guard let d = data.maps[k] else { continue }
+            for e in m.exits {
+                guard let o = e.ax, let p = d.exits.first(where: { $0.to == e.to }), let q = p.ax else { continue }
+                per[k, default: ([], [])].xs.append(o - q)
+                if let oy = e.ay, let py = p.ay { ys.append(oy - py); per[k, default: ([], [])].ys.append(oy - py) }
+            }
+        }
+        func mid(_ v: [Double]) -> Double { v.sorted()[v.count / 2] }
+        func agree(_ v: [Double]) -> Double? { v.count >= 2 && (v.max()! - v.min()!) < 3 ? mid(v) : nil }
+        var out: [String: (dx: Double?, dy: Double?)] = [:]
+        for (k, v) in per { let x = agree(v.xs), y = agree(v.ys); if x != nil || y != nil { out[k] = (x, y) } }
+        return (ys.count >= 3 ? mid(ys) : nil, out)
+    }
+    /// 资料的位置按修正挪过去（门、NPC、刷新点）
+    public func shifted(dy: Double?, perMap: [String: (dx: Double?, dy: Double?)]) -> MoguPack {
+        guard dy != nil || !perMap.isEmpty else { return self }
+        var p = self
+        for k in maps.keys {
+            let ox = perMap[k]?.dx ?? 0, oy = perMap[k]?.dy ?? dy ?? 0
+            guard ox != 0 || oy != 0 else { continue }
+            for i in p.maps[k]!.exits.indices {
+                if let x = p.maps[k]!.exits[i].ax { p.maps[k]!.exits[i].ax = x + ox }
+                if let y = p.maps[k]!.exits[i].ay { p.maps[k]!.exits[i].ay = y + oy }
+            }
+            if let n = p.npcs?[k] { p.npcs![k] = n.mapValues { $0.count == 3 ? [$0[0], $0[1] + ox, $0[2] + oy] : $0 } }
+            if let s = p.spawns?[k] { p.spawns![k] = s.mapValues { $0.map { [$0[0] + ox, $0[1] + oy] } } }
+        }
+        return p
     }
 
     // MARK: 找路
@@ -124,7 +187,7 @@ public struct MoguPack: Codable, Sendable, Equatable {
             let k = queue[i]; i += 1
             if k == to { break }
             let hk = maps[k]!.h
-            var next: [(String, String)] = maps[k]!.exits.sorted { $0.to < $1.to }.map { ($0.to, "走\(Self.side($0.fx, ay: $0.ay, h: hk))的门") }
+            var next: [(String, String)] = maps[k]!.exits.sorted { $0.to < $1.to }.map { ($0.to, "走\(Self.side($0.fx, ay: $0.ay, h: hk))的\($0.hid == true ? "隐藏门（站上去按 ↑）" : "门")") }
             next += (back[k] ?? []).sorted().map { b in (b, maps[b]!.exits.first { $0.to == k }?.lx.map { "走\(Self.side($0))的门（推测，来的时候走过）" } ?? "原路返回的门（推测）") }
             for (n, t) in next where seen.insert(n).inserted { prev[n] = (k, t); queue.append(n) }
         }
@@ -134,7 +197,7 @@ public struct MoguPack: Codable, Sendable, Equatable {
         return out.reversed()
     }
     public static func side(_ f: Double) -> String { f < 0.15 ? "最左边" : f < 0.4 ? "左边" : f < 0.6 ? "中间" : f < 0.85 ? "右边" : "最右边" }
-    /// 高的图（超过一屏半，和自用版一样）再说上层、中层、下层
+    /// 高的图（超过一屏半）再说上层、中层、下层
     public static func side(_ f: Double, ay: Double?, h: Double?) -> String {
         guard let y = ay, let h, h > 900 / 16 else { return side(f) }
         let r = y / h

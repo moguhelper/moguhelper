@@ -84,29 +84,7 @@ public enum ShopChatDetector {
         return gaps.first.map { runs[$0].b }
     }
 
-    /// 这一行字的顶端（点）：在整块聊天框截图里，离 midY（点）最近的一段连续有字的行
-    public static func inkTop(_ img: CGImage, midY: CGFloat, scale s: CGFloat) -> CGFloat? {
-        guard let (buf, w, h) = TooltipDetector.rgba(img) else { return nil }
-        var best: (top: Int, d: CGFloat)? = nil, start = -1
-        let pad = Int(4 * s)
-        for y in 0...h {
-            var ink = false
-            if y < h { for x in pad..<max(pad, w - pad) where !ink { let i = (y * w + x) * 4; ink = min(buf[i], min(buf[i + 1], buf[i + 2])) < 160 } }
-            if ink, start < 0 { start = y }
-            if !ink, start >= 0 {
-                let d = abs(CGFloat(start + y) / 2 / s - midY)
-                if CGFloat(y - start) >= 5 * s, d < (best?.d ?? 7) { best = (start, d) }
-                start = -1
-            }
-        }
-        return best.map { CGFloat($0.top) / s }
-    }
 
-    /// 聊天：名字后面的中文（“：内容”，名字由原画面显示）。不是“名字 : 内容”返回 nil
-    public static func afterName(_ m: ChatMessage, zh: String) -> String? {
-        guard m.kind == .chat, let n = m.speaker, zh.hasPrefix(n + "：") else { return nil }
-        return String(zh.dropFirst(n.count))
-    }
 
     /// 聊天框（点）→ 商店窗口盖住的范围：主窗口、下面的手续费提示
     public static func window(_ r: CGRect) -> [CGRect] {

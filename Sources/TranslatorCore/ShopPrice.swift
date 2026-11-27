@@ -33,13 +33,11 @@ public struct PriceBook: Codable, Sendable, Equatable {
     }
     public mutating func feed(_ raw: [Row]) -> Bool {
         var changed = false, rows = raw
-        if ItemDB.shared.items.isEmpty {
-            let colors = items.mapValues(\.color)
-            for i in rows.indices {
-                let d = ItemDB.dedupe(rows[i].name, color: rows[i].color, among: colors)
-                rows[i].name = d.use
-                for o in d.drop { items[o] = nil; changed = true }
-            }
+        let colors = items.mapValues(\.color)
+        for i in rows.indices {
+            let d = ItemDB.dedupe(rows[i].name, color: rows[i].color, among: colors)
+            rows[i].name = d.use
+            for o in d.drop { items[o] = nil; changed = true }
         }
         for r in rows where pending.contains(where: { $0.name == r.name && $0.price == r.price && $0.mine == r.mine }) {
             var i = items[r.name] ?? Item()
@@ -62,15 +60,15 @@ public struct PriceBook: Codable, Sendable, Equatable {
     public static func isPotion(_ name: String) -> Bool {
         if name.range(of: "scroll|pet |return|magic powder|throwing|arrow|buff mega|megaphone", options: [.regularExpression, .caseInsensitive]) != nil { return false }
         if name.range(of: "potion|elixir|pill", options: [.regularExpression, .caseInsensitive]) != nil { return true }
-        // 没有物品表（公开版）看不出是不是吃的：放在快捷栏、能用掉的就当药算
-        if ItemDB.shared.items.isEmpty { return true }
-        let d = (ItemDB.shared.exact(name)?.desc ?? []).flatMap(\.en).joined(separator: " ")
-        return d.range(of: "(restore|recover|heal)s?", options: [.regularExpression, .caseInsensitive]) != nil
+        // 物品名单（ItemNames.json）里写了大类的按大类；不在名单里的：放在快捷栏、能用掉的就当药算
+        if let k = ItemNames.kind(name) { return k == "potion" || k == "use" }
+        return true
     }
-    /// 一批捡到的东西卖给店大概值多少；不知道卖价的返回在 unknown 里
+    /// 一批捡到的东西卖给店大概值多少；不知道卖价的返回在 unknown 里。
+    /// 自己在商店读到的价钱优先，没读到的用知识包的卖价（ItemNames.json，和商店读到的核对过）
     public func value(_ drops: [String: Int]) -> (mesos: Int, unknown: Int) {
         var m = 0, u = 0
-        for (k, n) in drops { if let s = items[k]?.sell { m += s * n } else { u += 1 } }
+        for (k, n) in drops { if let s = items[k]?.sell ?? ItemNames.sell(k) { m += s * n } else { u += 1 } }
         return (m, u)
     }
 }
@@ -112,7 +110,7 @@ public enum ShopWindow {
                 let y = (o.minY + o.maxY) / 2 * H
                 return py - y > 8 * Double(s) && py - y < 26 * Double(s) && (o.minX * W >= Double(rightX)) == mine && o.minX * W > paneX + 30 * Double(s) && o.text.range(of: "[Mm]esos", options: .regularExpression) == nil
             }).min(by: { abs(py - ($0.minY + $0.maxY) / 2 * H - 18 * Double(s)) < abs(py - ($1.minY + $1.maxY) / 2 * H - 18 * Double(s)) }),
-                  let en = ItemDB.shared.screenName(n.text) else { continue }
+                  let en = ItemDB.screenName(n.text) else { continue }
             let cx = Int(paneX) + 5 * s, cy = (12 + Int(k) * 40) * s
             var sum = [0, 0, 0], c = 0
             for yy in 7..<20 { for xx in 12..<32 {
@@ -138,9 +136,9 @@ extension PotionLog {
         }
         let old = slots
         for i in slots.indices where !slots[i].manual {
-            guard let n = book.name(color: slots[i].color) ?? ItemIcons.shared.useName(color: slots[i].color) ?? grabbed(slots[i].color) else { continue }
+            guard let n = book.name(color: slots[i].color) ?? grabbed(slots[i].color) else { continue }
             slots[i].en = n
-            slots[i].name = ItemDB.shared.exact(n)?.zh ?? n
+            slots[i].name = ItemNames.zh(n) ?? n
             slots[i].ignored = !PriceBook.isPotion(n)
             // 店里买价（买药时货架开着就顺便读到了）；怪掉的、没见过卖的没花钱，算 0
             slots[i].price = book.items[n]?.buy ?? 0
