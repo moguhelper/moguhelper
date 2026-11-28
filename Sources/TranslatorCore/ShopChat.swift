@@ -53,36 +53,7 @@ public enum ShopChatDetector {
         return nil
     }
 
-    /// 进出提示：名字后面的中文，和英文后半截在画面上的宽度（点，固定）
-    public static func presence(_ raw: String) -> (zh: String, tail: CGFloat)? {
-        let n = Fuzzy.normalize(raw)
-        for (en, zh, w, lim) in [("hasentered", "进来了", CGFloat(70.5), 2), ("haslefttheroom", "离开了", CGFloat(95.5), 3)] {
-            guard n.count > en.count, n.count <= en.count + 18 else { continue }
-            if Fuzzy.distance(Array(n.suffix(en.count)), Array(en), limit: lim) <= lim { return (zh, w) }
-        }
-        return nil
-    }
 
-    /// 一行字（白底）里名字的右边界，单位点；找不到返回 nil。名字保留原画面，就不会因为认错字母而写错。
-    /// 游戏字体字母之间一般空 2～3 点，词与词之间空 4～5 点（实测），但数字 1 两边也空 4 点。
-    /// 进出提示给出后半截宽度 tail 从右边量；聊天找后面跟着冒号的空隙；都不行取第一个词间空隙
-    public static func nameEnd(_ line: CGImage, scale s: CGFloat, tail: CGFloat? = nil) -> CGFloat? {
-        guard let (buf, w, h) = TooltipDetector.rgba(line) else { return nil }
-        // 每段连续有字的列
-        var runs: [(a: CGFloat, b: CGFloat)] = []
-        var start = -1
-        for x in 0...w {
-            var ink = false
-            if x < w { for y in 0..<h where !ink { let i = (y * w + x) * 4; ink = min(buf[i], min(buf[i + 1], buf[i + 2])) < 160 } }
-            if ink, start < 0 { start = x }
-            if !ink, start >= 0 { runs.append((CGFloat(start) / s, CGFloat(x) / s)); start = -1 }
-        }
-        guard runs.count >= 2 else { return nil }
-        let gaps = (0..<(runs.count - 1)).filter { runs[$0 + 1].a - runs[$0].b >= 3.6 }
-        if let t = tail, let end = runs.last?.b, let k = gaps.min(by: { abs(end - runs[$0].b - t) < abs(end - runs[$1].b - t) }), abs(end - runs[k].b - t) <= 2 { return runs[k].b }
-        if tail == nil, let k = gaps.first(where: { $0 + 2 < runs.count && runs[$0 + 1].b - runs[$0 + 1].a <= 2.2 && runs[$0 + 2].a - runs[$0 + 1].b >= 3.6 }) { return runs[k].b }
-        return gaps.first.map { runs[$0].b }
-    }
 
 
 

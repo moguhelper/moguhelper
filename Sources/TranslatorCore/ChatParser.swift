@@ -12,9 +12,8 @@ public struct ChatMessage: Sendable, Hashable {
     public var speaker: String?   // 玩家名（不翻译）
     public var body: String       // 要翻译的内容
     public var raw: String        // 整理后的原文
-    public var minY: Double       // 在聊天框里的位置（0~1，用于原地覆盖）
+    public var minY: Double       // 在聊天框里的位置（0~1，上下顺序、对齐记录用）
     public var maxY: Double
-    public var maxX: Double = 0      // 原文最右边（原地覆盖时要盖住整段英文）
     /// 喇叭：在哪个频道喊的
     public var channel: Int? = nil
     public var lineCount: Int = 1    // 占几行（算单行高度、字号用）
@@ -151,13 +150,10 @@ public enum ChatParser {
                 last.raw = joinWrapped(last.raw, text)
                 last.body = joinWrapped(last.body, text)
                 last.maxY = line.maxY
-                last.maxX = max(last.maxX, line.maxX)
                 last.lineCount += 1
                 msgs.append(last)
             } else {
-                var m = classify(text, minY: line.minY, maxY: line.maxY)
-                m.maxX = line.maxX
-                msgs.append(m)
+                msgs.append(classify(text, minY: line.minY, maxY: line.maxY))
             }
             lastMaxX = line.maxX
         }

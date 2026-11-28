@@ -11,6 +11,18 @@ public enum JobName {
         "Hunter": "猎人", "Crossbowman": "弩弓手", "Ranger": "射手", "Sniper": "游侠",
         "Assassin": "刺客", "Bandit": "侠客", "Hermit": "无影人", "Chief Bandit": "独行客"]
 
+    /// 状态栏最近认出的职业（英文），物品“你能不能用”、任务奖励挑哪组用
+    nonisolated(unsafe) public static var current: String?
+    /// 转职后的职业 → 大类（Warrior/Magician/Bowman/Thief/Beginner），和数据包里的写法一样
+    public static func base(_ j: String) -> String? {
+        let zh = zh[j] ?? j
+        if ["新手"].contains(zh) { return "Beginner" }
+        if ["战士", "剑客", "准骑士", "枪战士", "勇士", "骑士", "龙骑士"].contains(zh) { return "Warrior" }
+        if zh.contains("法师") || zh.contains("巫师") || ["牧师", "祭司", "魔法师"].contains(zh) { return "Magician" }
+        if ["弓箭手", "猎人", "弩弓手", "射手", "游侠"].contains(zh) { return "Bowman" }
+        if ["飞侠", "刺客", "侠客", "无影人", "独行客"].contains(zh) { return "Thief" }
+        return nil
+    }
     /// 一行识别结果里的职业：整行，或行里最后一两个词（“LV. 27 Magician” 会连成一行）
     public static func match(_ line: String) -> String? {
         let w = line.split(separator: " ").map(String.init)

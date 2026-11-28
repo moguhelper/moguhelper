@@ -1,10 +1,8 @@
-// 小地图：找到小地图窗口和地图画面的范围，数自己的黄点、绿点、蓝圈（换算在 MapTrack / MapCollector）；游戏画面上的箭头 NavHint。只看截图，不碰游戏。
+// 小地图：找到小地图窗口和地图画面的范围，找自己的黄点、传送门蓝圈（换算在 MapTrack / MapCollector）；游戏画面上的箭头 NavHint。只看截图，不碰游戏。
 import CoreGraphics
 import Foundation
 
 public enum MiniMap {
-    static let ratio = 16.0
-
     struct Pix {
         let w: Int, h: Int, d: [UInt8]
         init?(_ im: CGImage) {
@@ -194,11 +192,11 @@ public enum MiniMap {
         return out.map { (x: $0.0, y: $0.1, n: $0.2) }
     }
     static func yellow(_ c: (Int, Int, Int)) -> Bool { c.0 > 215 && c.1 > 195 && c.2 < 130 && c.0 - c.1 < 45 }
+    /// NPC 的绿点（和蓝圈一起当参照物定位）
     static func green(_ c: (Int, Int, Int)) -> Bool { c.1 > 190 && c.0 < 110 && c.2 < 110 }
 
     static func blue(_ c: (Int, Int, Int)) -> Bool { c.2 > 150 && c.0 < 90 && c.1 > 90 && c.2 - c.0 > 90 && c.2 - c.1 > 15 && c.2 - c.1 < 90 }
 
-    static let biasX = 0.9, biasY = 7.4
 
 
 

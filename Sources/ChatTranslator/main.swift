@@ -43,7 +43,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var knownWords: Set<String> = []
     private let ocrClient = OCRClient()      // 聊天框识别（子进程）
     private let expMonitor = ExpMonitor()
-    private let hoverClient = OCRClient(idleStop: 90)   // 鼠标指向、物品说明识别（另一个子进程，互不等待；空闲 90 秒自动释放）
+    private let hoverClient = OCRClient(idleStop: 90)   // 物品说明框、任务窗口、小地图识别（另一个子进程，互不等待；空闲 90 秒自动释放）
 
     private let side = SidePanel()
     private let selector = RegionSelector()
@@ -83,6 +83,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var questMisses = 0
     private var questLayout: QuestLayout?            // 上次的位置（1 倍截图像素 = 窗口内的点）
     private var questFpBody = 0
+    /// Completed 页签的列表上次读到的样子（滚动了才重新读）
+    private var questFpDone = 0
     private var questEnabled: Bool {
         get { UserDefaults.standard.object(forKey: "questEnabled") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "questEnabled") }
@@ -187,13 +189,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         nav.onQuestChange = { [weak self] in
             self?.rebuildMenu()
         }
-        // 任务导航：每 2 秒认一次小地图标题（没有在导航的任务就什么都不做）
-        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.navEnabled, !self.paused, !self.selecting, !self.gameHidden, let g = self.locator.current else { return }
-                await self.nav.tick(locator: self.locator, g: g, client: self.expMonitor.client)
-            }
-        }
         Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.arrowTick() }
         }
@@ -203,15 +198,17 @@ final class AppController: NSObject, NSApplicationDelegate {
                 await self.nav.helperTick(locator: self.locator, g: g, client: self.expMonitor.client)
             }
         }
+        // 自己看到的“交给谁 / 找谁接”（NPC 对话里的 Completable / Available）
+        if let d = try? Data(contentsOf: Self.turnInURL), let b = try? JSONDecoder().decode(TurnInBook.self, from: d) { TurnInBook.shared = b }
         mapCollect.playerName = { [weak self] in self?.expMonitor.model.name ?? "" }
         mapCollect.covered = { [weak self] in guard let self else { return true }; return self.questLayout != nil || self.shopRect != nil || self.npcTalk.map { Date().timeIntervalSince($0.t) < 4 } ?? false }
         mapCollect.onMe = { [weak self] in self?.walkTick() }
         nav.onGain = { [weak self] k, n in self?.mapCollect.gained(k, n) }
-        nav.npcNames = { [weak self] in Array(Set((self?.walkData().npcs ?? [:]).values.flatMap(\.keys))) }
-        nav.onTitle = { [weak self] l in
-            guard let self else { return }
-            self.mapCollect.titleLine(l, known: Set(self.walkData().maps.values.map { MapCollector.streetKey($0.street) }))
-        }
+        // 认任务正文里的人名：见过的 + 资料里有位置的 + 任务卡上所有发任务、交任务的人（OSMS 全量）
+        nav.npcNames = { [weak self] in Array(Set((self?.walkData().npcs ?? [:]).values.flatMap(\.keys)).union(QuestCards.npcNames)) }
+        // 小地图只由走图记录识别一路；室内一行标题、识别卡住的提示也从它来
+        mapCollect.knownStreets = { [weak self] in guard let self else { return [] }; return Set(self.walkData().maps.values.map { MapCollector.streetKey($0.street) }) }
+        mapCollect.onNotice = { [weak self] n in self?.nav.setNotice(n) }
         nav.seenMobs = { [weak self] in
             guard let self, let k = self.mapCollect.current else { return [] }
             return self.mapCollect.mobs.list(k).map { (name: $0.name, lv: $0.mob.lv, kills: $0.mob.kills) }
@@ -228,6 +225,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             return mine + QuestTips.spots(n).filter { !mine.contains($0) }
         }
         nav.walkHere = { [weak self] in self.flatMap { s in s.mapCollect.current.flatMap { s.walkData().maps[$0]?.name } } }
+        nav.hereIsTown = { [weak self] in self.flatMap { s in s.mapCollect.current.flatMap { s.walkData().maps[$0]?.isTown } } ?? false }
         nav.walkMap = { [weak self] n in self.flatMap { WalkNav.place(n, pack: $0.walkData()) } }
         nav.walkNpc = { [weak self] n in
             guard let self else { return nil }
@@ -242,7 +240,11 @@ final class AppController: NSObject, NSApplicationDelegate {
             if ks.contains(at) { return 0 }
             return ks.compactMap { p.route(from: at, to: $0)?.count }.min()
         }
+        nav.packNow = { [weak self] in self?.walkData() }
+        nav.mapNow = { [weak self] in self?.mapCollect.current }
         nav.onWalk = { [weak self] in self?.walkPack = nil; self?.walkTick() }
+        nav.stepGoalNow = { [weak self] s in guard let self else { return nil }; let left = (self.nav.quest?.steps ?? []).filter { $0.done != .yes }.flatMap { $0.kind == .kill ? [$0.what] : $0.from }
+            return WalkNav.stepGoal(s, pack: self.walkData(), from: self.mapCollect.current, also: left) }
         // 地图采集：每 0.5 秒看一眼小地图（标题变了才识别文字）
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -323,30 +325,44 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func walkData() -> MoguPack {
         if let p = walkPack, Date().timeIntervalSince(p.at) < 10 { return p.pack }
         let own = MoguPack(maps: mapCollect.maps, drops: expMonitor.hunt.maps.mapValues { $0.drops }, npcs: mapCollect.met.maps.mapValues { $0.mapValues(\.list) }, mobs: mapCollect.mobs.packed, day: "")
-        // 资料的位置按自己走出来的修正（每张图差多少记日志；变了才写）
-        let packs = packStore.packs.map { pk -> MoguPack in
-            let o = MoguPack.offsets(own: own, data: pk.pack)
-            let line = "上下 \(o.dy.map { String(format: "%.1f", $0) } ?? "没够样本")，单独修正的图 \(o.perMap.count) 张"
-            if line != offsetLog { offsetLog = line; trace("collect: 资料位置修正 \(line)") }
-            return pk.pack.shifted(dy: o.dy, perMap: o.perMap)
-        }
+        // 不再按自己走出来的去“修正”资料：自己的位置现在用小地图蓝圈、绿点对资料定位（MapCollector.anchor），坐标本来就是资料的。
+        // 以前自己的高度是按滚动推的，拿它修正准的资料反而改坏（2026-11-27 Perion 偏移 40～63 来回跳）
+        let packs = packStore.packs.map(\.pack)
         let p = MoguPack.merged(own: own, packs)
         walkPack = (p, Date())
         return p
     }
-    private var offsetLog = ""
+    private var refCache: MoguPack?
+    /// 资料原样（不掺自己记的），定位参照物用；资料还没读进来时下次再算
+    private var refPack: MoguPack {
+        if let r = refCache, !r.maps.isEmpty { return r }
+        let r = MoguPack.merged(own: MoguPack(maps: [:], drops: [:], day: ""), packStore.packs.map(\.pack))
+        refCache = r; return r
+    }
     private var walkLog = "", walkHead = "", walkLogAt = Date.distantPast
     private func walkTick() {
         nav.refreshSeen()
         let p = walkData()
         if let t = nav.target {
             let text = [t.giver ?? "", nav.fromNpc ?? "", nav.endNpc ?? "", t.en ?? "", (t.zh ?? [:]).keys.sorted().joined(separator: ". ")].joined(separator: " ")
-            let left = nav.tipMobs + nav.progress.filter { $0.value.count == 2 && $0.value[0] < $0.value[1] }.keys.sorted()
-            nav.setWalk(goals: WalkNav.goals(text: text, items: left, pack: p, from: mapCollect.current), unknown: WalkNav.unknown(text: text, pack: p))
+            // 去哪只由任务模型给；模型什么都给不出（卡上没有、也没看到进度的活动任务）才看正文里提到的地方、人（不猜怪）
+            var goals = nav.quest.map { WalkNav.goals(quest: $0, pack: p, from: mapCollect.current) } ?? []
+            if goals.isEmpty { goals = WalkNav.goals(text: text, items: [], pack: p, from: mapCollect.current) }
+            nav.setWalk(goals: goals, unknown: WalkNav.unknown(text: text, pack: p))
         } else { nav.setWalk(goals: [], unknown: []) }
         nav.autoWalk()
         mapCollect.setReference(packStore.packs.flatMap { $0.pack.maps.map { ($0.key, ($0.value.street, $0.value.name)) } },
-                                widths: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.keys.compactMap { k in pk.pack.width(k).map { (k, $0) } } }, uniquingKeysWith: { a, _ in a }))
+                                widths: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.keys.compactMap { k in pk.pack.width(k).map { (k, $0) } } }, uniquingKeysWith: { a, _ in a }),
+                                heights: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.compactMap { k, m in m.mh.map { (k, $0) } } }, uniquingKeysWith: { a, _ in a }))
+        // 参照物只用资料原样的位置（自己记下的可能是按滚动推错的）；只在第一次算
+        let ref = refPack
+        mapCollect.setDoors(Dictionary(uniqueKeysWithValues: ref.maps.compactMap { k, m in
+            let d = m.exits.filter { $0.hid != true }.compactMap { e in e.ax.flatMap { x in e.ay.map { CGPoint(x: x, y: $0) } } }
+            return d.isEmpty ? nil : (k, d)
+        }), npcs: (ref.npcs ?? [:]).compactMapValues { d in
+            let v = d.values.compactMap { $0.count == 3 ? CGPoint(x: $0[1], y: $0[2]) : nil }
+            return v.isEmpty ? nil : v
+        })
         guard let g = nav.walkGoal else { nav.setWalk(shortcut: nil); return }
         let cab = mapCollect.current.flatMap { WalkNav.shortcut(p, from: $0, to: g.map) }
         if cab != nav.shortcut { trace("nav: 出租车 \(cab ?? "不用")") }
@@ -354,8 +370,13 @@ final class AppController: NSObject, NSApplicationDelegate {
         // 要找的 NPC 名牌就在画面里：直接按画面指（大图滚动、位置没对上也准）
         let who = g.isNpc && g.map == mapCollect.current ? String(g.label.dropFirst(2).split(separator: "（")[0]) : nil
         let tag = who.flatMap { mapCollect.screenTag($0) }
+        // 打怪：已经在这张图、知道自己在哪 → 去离自己最近的刷新点
+        var goal = g
+        if g.map == mapCollect.current, let m = WalkNav.mobOf(g), let x = mapCollect.spot?.x, let y = mapCollect.spot?.y, let s = p.spawnSpot(m, in: g.map, near: (x, y)), let w = p.width(g.map), w > 0 {
+            goal.ax = s.x; goal.ay = s.y; goal.fx = min(1, max(0, s.x / w))
+        }
         let h = tag.map { WalkNav.screenHint(who!, dx: $0.dx, dy: $0.dy) }
-            ?? mapCollect.current.flatMap { WalkNav.hint(p, from: $0, goal: g, me: mapCollect.meFx, at: mapCollect.spot, viewW: mapCollect.viewW) }
+            ?? mapCollect.current.flatMap { WalkNav.hint(p, from: $0, goal: goal, me: mapCollect.meFx, at: mapCollect.spot, viewW: mapCollect.viewW) }
             ?? NavHint(dir: .none, text: mapCollect.current == nil ? "还不知道你在哪，把小地图展开" : "走过的门还连不到那里")
         // 带路日志（公开版这条路自己的位置）：方向、话、画面里的名牌、整图位置、画面比例
         let line = "\(h.dir) \(h.text)｜名牌 \(tag.map { "\(Int($0.dx)),\(Int($0.dy))" } ?? "无")｜整图 \(mapCollect.spot.map { "\($0.x.map { String(Int($0)) } ?? "?"),\($0.y.map { String(Int($0)) } ?? "?")" } ?? "无")｜画面 \(mapCollect.meFx.map { String(format: "%.2f", $0) } ?? "无")/\(Int(mapCollect.viewW))"
@@ -639,6 +660,19 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// 关掉之后，正在翻译的那一次别再显示
     private var questStopped: Bool { paused || !questEnabled }
     private var npcTalk: (name: String, t: Date)?
+    static let turnInURL = dataDir.appendingPathComponent("turnins.json")
+    /// 对话框里列着的任务：(Completable) = 交给这个 NPC，(Available) = 找他接。记进 turnins.json，任务助手“交给谁”优先用它
+    private func noteTurnIns(_ options: [String], npc: String) {
+        var changed = false
+        for o in options {
+            guard let q = TurnInBook.option(o) else { continue }
+            if TurnInBook.shared.see(q.title, npc: npc, role: q.role) { trace("turnin: \(q.title) \(q.role == .end ? "交给" : "找谁接：") \(npc)（新记下）") }
+            changed = true
+        }
+        guard changed, let d = try? JSONEncoder().encode(TurnInBook.shared) else { return }
+        try? d.write(to: Self.turnInURL, options: .atomic)
+        nav.objectWillChange.send()
+    }
     private var npcMissDumps = 0
     private var npcPendingFp = 0
     private var npcFirstSeen = Date.distantPast      // 这个对话框第一次被看到的时间（看出中文用了多久）
@@ -815,6 +849,23 @@ final class AppController: NSObject, NSApplicationDelegate {
     // 不替用户滚动：用户自己滚动正文时，把每次看到的部分拼成完整说明。
 
     private var navIds: [Int: (NavTarget, [(name: String, count: String)])] = [:]      // 详情画面指纹 → 导航目标和进度
+    /// 属性窗口：每 3 次看一次有没有开着；开着、画面变了才识别（只识别那两块）
+    private var statTicks = 0, statFp = 0
+    private func statStep(small: CGImage, g: GameWindowInfo) async {
+        statTicks += 1
+        guard statTicks % 3 == 0 else { return }
+        guard let rects = await Task.detached(operation: { StatWindow.find(in: small) }).value, !rects.isEmpty else { return }
+        let fp = rects.reduce(0) { $0 ^ QuestDetector.fingerprint(small, rect: $1) }
+        guard fp != statFp else { return }
+        var st = CharStats(), n = 0
+        for r in rects {
+            guard let im = await withTimeout(3, { await self.locator.capture(g, rect: r) }), let ls = await withTimeout(6, { self.hoverClient.recognize(im) }) else { return }
+            StatWindow.parse(ls, into: &st); n += ls.count
+        }
+        statFp = fp
+        trace("stat: 属性窗口 \(rects.count) 块，识别 \(n) 行")
+        nav.setStats(st)
+    }
     private func questTick() async {
         guard questEnabled, !paused, !selecting, !questBusy, !gameHidden, let g = locator.current else { return }
         questBusy = true; defer { questBusy = false; if questStopped { questReset(); npcReset(); shopReset() } }
@@ -822,6 +873,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let loc = self.locator
         guard let small = await withTimeout(3, { await loc.capture(g, rect: CGRect(origin: .zero, size: win.size), outputScale: 1) }) else { return }
         await npcStep(small: small, g: g)
+        await statStep(small: small, g: g)
         await shopStep(small: small, g: g)
         let found = await Task.detached { () -> (QuestLayout, Int, Int, CGRect?, QuestTab?)? in
             guard let lay = QuestDetector.find(in: small, scale: 1) else { return nil }
@@ -830,7 +882,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             let mini = MiniMap.find(in: small, scale: 1).flatMap { $0.intersects(body) || $0.intersects(lay.list) ? $0 : nil }
             return (lay, QuestDetector.fingerprint(small, rect: lay.list, skip: mini), body.isNull ? 0 : QuestDetector.fingerprint(small, rect: body, skip: mini), mini, QuestDetector.tab(in: small, scale: 1, list: lay.list))
         }.value
-        guard let (lay, _, fpBody0, miniOver, tab) = found else {
+        guard let (lay, fpList, fpBody0, miniOver, tab) = found else {
             questMisses += 1
             // 调试：设置了 CT_DEBUG_DUMP 时每 10 次保存一张低分辨率截图
             if let dir = ProcessInfo.processInfo.environment["CT_DEBUG_DUMP"], questMisses % 5 == 1,
@@ -845,6 +897,15 @@ final class AppController: NSObject, NSApplicationDelegate {
         let fpBody = fpBody0 == 0 ? 0 : fpBody0 ^ ((tab?.rawValue ?? 3) << 3)
         let level = NSWindow.Level(rawValue: g.layer + 1)
         func screen(_ r: CGRect) -> CGRect { r.offsetBy(dx: win.minX, dy: win.minY) }
+        // Completed 页签：左边列表里看得到的都是做完的，记下来（“能接的任务”不再列它们）。滚动了才重新读
+        if tab == .completed, fpList != questFpDone {
+            questFpDone = fpList
+            if let limg = await withTimeout(3, { await loc.capture(g, rect: lay.list) }), let ll = await withTimeout(6, { self.hoverClient.recognize(limg) }) {
+                let rows = QuestListLine.parse(ll).filter { !$0.isCategory }.map(\.text)
+                trace("quest: Completed 列表 \(rows.count) 行")
+                nav.markDone(rows)
+            }
+        }
         // 内容没变：只跟着窗口挪位置
         if fpBody == questFpBody, let old = questLayout {
             if old != lay { questLayout = lay }
@@ -900,6 +961,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                     var d = QuestDoc(); d.title = doc.title; d.paragraphs = summary.isEmpty ? Array(doc.paragraphs.suffix(1)) : summary
                     let b = (await tr.translateQuest(d)).paragraphs.joined(separator: " ")
                     t.brief = b.isEmpty ? nil : b.count > 90 ? String(b.prefix(90)) + "…" : b
+                    t.enTitle = doc.title
                     t.en = String(([doc.title] + summary + doc.paragraphs).joined(separator: " ").prefix(1500))
                     target = t
                 }
@@ -908,7 +970,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                 switch tab {
                 case .available?: target?.accepted = false; target?.notStarted = true
                 case .inProgress?: target?.accepted = true; target?.notStarted = false
-                case .completed?: target = nil
+                case .completed?: target = nil; nav.markDone([doc.title])
                 case nil: break
                 }
                 if let t = target {
@@ -1057,6 +1119,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             if left.minX >= 0, let im = await withTimeout(3, { await loc.capture(g, rect: left) }), let nl = await withTimeout(6, { client.recognize(im) }) {
                 if let n = nl.map(\.text).filter({ $0.filter(\.isLetter).count >= 2 }).max(by: { $0.count < $1.count }) { npcTalk = (n, Date()); mapCollect.talked(n) }
                 if opts.count >= 2 { page.tips = QuestTips.quiz(npc: nl.map(\.text), body: page.body) }
+                if let who = npcTalk.flatMap({ Date().timeIntervalSince($0.t) < 5 ? NpcTags.name($0.name) : nil }) { noteTurnIns(opts.map(\.text), npc: who) }
                 trace("npc: 名字 \(nl.map(\.text)) 要点 \(page.tips ?? [])")
             }
         }
@@ -1586,9 +1649,8 @@ final class AppController: NSObject, NSApplicationDelegate {
             return
         }
         let rectInWin = reg.rectInWindow(windowSize: size)
-        let screenRect = rectInWin.offsetBy(dx: g.frameTopLeft.minX, dy: g.frameTopLeft.minY)
 
-        // 悬浮窗、覆盖层始终比游戏窗口高一级（游戏激活时会提高自己的层级）
+        // 旁边的面板始终比游戏窗口高一级（游戏激活时会提高自己的层级）
         let above = NSWindow.Level(rawValue: max(NSWindow.Level.floating.rawValue, g.layer + 1))
         if !sideBehind, side.panel.level != above { side.panel.level = above }
 

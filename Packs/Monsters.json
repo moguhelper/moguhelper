@@ -1,5 +1,5 @@
 {
-"source": "Data from OSMS Data Explorer (https://osmsdataexplorer.com), CC BY 4.0; modified: names, levels, HP, EXP, spawn maps only",
+"source": "Data from OSMS Data Explorer (https://osmsdataexplorer.com), CC BY 4.0; modified: names, levels, HP, EXP, spawn maps, elements, skills/attack kinds, stats",
 "mobs": [
 {
 "en": "Snail",
@@ -13,7 +13,8 @@
 "Thicket Around the Beach I",
 "The Forest South of Ellinia",
 "Dangerous Forest"
-]
+],
+"acc": 33
 },
 {
 "en": "Tutorial Jr. Sentinel",
@@ -22,7 +23,9 @@
 "exp": 1,
 "maps": [
 "East Entrance to Mushroom Town"
-]
+],
+"acc": 33,
+"passive": true
 },
 {
 "en": "Blue Snail",
@@ -36,7 +39,8 @@
 "Snail Garden",
 "A Split Road",
 "Hunting Ground Middle of the Forest II"
-]
+],
+"acc": 39
 },
 {
 "en": "Shroom",
@@ -50,7 +54,8 @@
 "A Split Road",
 "In a Small Forest",
 "Hunting Ground Middle of the Forest I"
-]
+],
+"acc": 44
 },
 {
 "en": "Red Snail",
@@ -64,7 +69,8 @@
 "East Rocky Mountain I",
 "Deep Valley I",
 "L Forest III"
-]
+],
+"acc": 45
 },
 {
 "en": "Stump",
@@ -78,7 +84,12 @@
 "West Rocky Mountain I",
 "Kerning City Construction Site",
 "West Street Corner of Perion"
-]
+],
+"weak": [
+"Fire"
+],
+"acc": 45,
+"pdd": 30
 },
 {
 "en": "Slime",
@@ -92,7 +103,12 @@
 "The Forest South of Ellinia",
 "L Forest III",
 "The Tree That Grew I"
-]
+],
+"weak": [
+"Lightning"
+],
+"acc": 53,
+"pdd": 10
 },
 {
 "en": "Pig",
@@ -106,7 +122,8 @@
 "Pig Town",
 "L Forest I",
 "L Forest II"
-]
+],
+"acc": 54
 },
 {
 "en": "Orange Mushroom",
@@ -120,7 +137,8 @@
 "Henesys Hunting Ground III",
 "Kerning City Middle Forest III",
 "Thicket Around the Beach II"
-]
+],
+"acc": 62
 },
 {
 "en": "Ribbon Pig",
@@ -134,13 +152,18 @@
 "A Hill West of Henesys ",
 "L Forest II",
 "The Pig Beach"
-]
+],
+"acc": 64,
+"eva": 6
 },
 {
 "en": "Turkey",
 "lv": 10,
 "hp": 3440,
-"exp": 33
+"exp": 33,
+"acc": 85,
+"eva": 6,
+"regen": 10
 },
 {
 "en": "Dark Stump",
@@ -154,7 +177,13 @@
 "West Street Corner of Perion",
 "East Rocky Mountain III",
 "The Field South of Ellinia"
-]
+],
+"weak": [
+"Fire"
+],
+"acc": 61,
+"eva": 5,
+"pdd": 30
 },
 {
 "en": "Octopus",
@@ -168,7 +197,12 @@
 "Northern Top of Construction Site",
 "Kerning City Construction Site",
 "Construction Site North of Kerning City"
-]
+],
+"weak": [
+"Lightning"
+],
+"acc": 69,
+"eva": 7
 },
 {
 "en": "Flyeye",
@@ -177,7 +211,10 @@
 "exp": 42,
 "maps": [
 "Primrose Hill"
-]
+],
+"acc": 67,
+"eva": 6,
+"pdd": 15
 },
 {
 "en": "Green Mushroom",
@@ -191,7 +228,12 @@
 "Dungeon, Southern Forest II",
 "Dungeon, Southern Forest III",
 "Tree Dungeon, Forest Up North III"
-]
+],
+"immune": [
+"Poison"
+],
+"acc": 79,
+"eva": 8
 },
 {
 "en": "Bubbling",
@@ -201,7 +243,13 @@
 "maps": [
 "Line 1 <Area 1>",
 "B1 <Subway Depot>"
-]
+],
+"weak": [
+"Lightning"
+],
+"acc": 81,
+"eva": 9,
+"pdd": 20
 },
 {
 "en": "Goblin Fire",
@@ -210,7 +258,10 @@
 "exp": 49,
 "maps": [
 "Primrose Hill"
-]
+],
+"acc": 74,
+"eva": 7,
+"pdd": 25
 },
 {
 "en": "Axe Stump",
@@ -224,7 +275,13 @@
 "Deep Valley III",
 "Over the Wall",
 "Deep Valley II"
-]
+],
+"weak": [
+"Fire"
+],
+"acc": 72,
+"eva": 8,
+"pdd": 30
 },
 {
 "en": "Blue Mushroom",
@@ -238,7 +295,10 @@
 "The Entrance of Golem's Temple",
 "The Road to the Dungeon",
 "Golem's Temple I"
-]
+],
+"acc": 85,
+"eva": 11,
+"pdd": 10
 },
 {
 "en": "Ghost Stump",
@@ -248,7 +308,13 @@
 "maps": [
 "Excavation Site I",
 "Excavation Site II"
-]
+],
+"weak": [
+"Fire"
+],
+"acc": 72,
+"eva": 7,
+"pdd": 15
 },
 {
 "en": "Mano",
@@ -259,13 +325,22 @@
 "aggro": true,
 "maps": [
 "Thicket Around the Beach III"
-]
+],
+"buff": true,
+"debuff": true,
+"acc": 97,
+"eva": 13,
+"pdd": 20,
+"regen": 74
 },
 {
 "en": "Orange Slime",
 "lv": 20,
 "hp": 1855,
-"exp": 64
+"exp": 64,
+"acc": 85,
+"eva": 6,
+"regen": 10
 },
 {
 "en": "Stirge",
@@ -279,7 +354,10 @@
 "Line 1 <Area 2>",
 "Line 1 <Area 3>",
 "Primrose Hill"
-]
+],
+"acc": 99,
+"eva": 13,
+"pdd": 5
 },
 {
 "en": "Jr. Necki",
@@ -293,7 +371,10 @@
 "Line 2 <Area 2>",
 "The Swamp of Despair II",
 "The Murky Swamp I"
-]
+],
+"acc": 102,
+"eva": 14,
+"pdd": 15
 },
 {
 "en": "Horny Mushroom",
@@ -307,7 +388,10 @@
 "The Swamp of Despair II",
 "Downstairs at the Forest",
 "Tree Dungeon, Forest Up North III"
-]
+],
+"acc": 94,
+"eva": 13,
+"pdd": 10
 },
 {
 "en": "Dark Axe Stump",
@@ -321,7 +405,13 @@
 "East Rocky Mountain VII",
 "Perion Dungeon Entrance",
 "West Rocky Mountain IV"
-]
+],
+"weak": [
+"Fire"
+],
+"acc": 87,
+"eva": 11,
+"pdd": 30
 },
 {
 "en": "Wooden Mask",
@@ -332,7 +422,9 @@
 "Excavation Site II",
 "Excavation Site I",
 "Excavation Site III"
-]
+],
+"acc": 99,
+"eva": 14
 },
 {
 "en": "Rocky Mask",
@@ -342,7 +434,10 @@
 "maps": [
 "Excavation Site III",
 "Excavation Site II"
-]
+],
+"acc": 99,
+"eva": 14,
+"pdd": 30
 },
 {
 "en": "Zombie Mushroom",
@@ -357,7 +452,13 @@
 "Ant Tunnel IV",
 "Ant Tunnel Park",
 "Ant Tunnel For Bowman"
-]
+],
+"weak": [
+"Holy"
+],
+"acc": 99,
+"eva": 14,
+"pdd": 10
 },
 {
 "en": "Wild Boar",
@@ -371,7 +472,10 @@
 "Perion Dungeon Entrance",
 "Rocky Road III",
 "Deep Valley III"
-]
+],
+"acc": 101,
+"eva": 15,
+"pdd": 20
 },
 {
 "en": "Evil Eye",
@@ -385,7 +489,10 @@
 "The Cave of Evil Eye IV",
 "Deep Ant Tunnel I",
 "The Cave of Evil Eye I"
-]
+],
+"acc": 103,
+"eva": 16,
+"pdd": 10
 },
 {
 "en": "Iron Hog",
@@ -399,13 +506,31 @@
 "Henesys Dungeon Entrance",
 "The Road to the Dungeon",
 "The Pig Beach"
-]
+],
+"weak": [
+"Lightning"
+],
+"buff": true,
+"acc": 104,
+"eva": 17,
+"pdd": 500
 },
 {
 "en": "Fairy 1",
 "lv": 29,
 "hp": 593,
-"exp": 54
+"exp": 54,
+"weak": [
+"Poison"
+],
+"strong": [
+"Holy",
+"Lightning"
+],
+"buff": true,
+"debuff": true,
+"acc": 116,
+"eva": 20
 },
 {
 "en": "Fairy 2",
@@ -415,7 +540,18 @@
 "maps": [
 "Dilapidated Tomb",
 "Someone Else's House"
-]
+],
+"weak": [
+"Poison"
+],
+"strong": [
+"Holy",
+"Lightning"
+],
+"buff": true,
+"debuff": true,
+"acc": 116,
+"eva": 20
 },
 {
 "en": "Fairy 3",
@@ -426,7 +562,18 @@
 "Tree Dungeon, Forest Up North VI",
 "Tree Dungeon, Forest Up North VII",
 "Someone Else's Grave"
-]
+],
+"weak": [
+"Poison"
+],
+"strong": [
+"Holy",
+"Lightning"
+],
+"buff": true,
+"debuff": true,
+"acc": 116,
+"eva": 20
 },
 {
 "en": "Fairy 4",
@@ -440,7 +587,18 @@
 "Golem's Temple I",
 "Golem's Temple II",
 "Golem's Temple III"
-]
+],
+"weak": [
+"Poison"
+],
+"strong": [
+"Holy",
+"Lightning"
+],
+"buff": true,
+"debuff": true,
+"acc": 116,
+"eva": 20
 },
 {
 "en": "Moon Bunny",
@@ -460,7 +618,16 @@
 "1st Accompaniment <1st Stage>",
 "The Murky Swamp I",
 "Dangerous Croko I"
-]
+],
+"weak": [
+"Fire"
+],
+"strong": [
+"Ice"
+],
+"acc": 110,
+"eva": 21,
+"pdd": 10
 },
 {
 "en": "Fire Boar",
@@ -474,7 +641,16 @@
 "The Burnt Land IV",
 "East Rocky Mountain VII",
 "The Burnt Land II"
-]
+],
+"weak": [
+"Ice"
+],
+"strong": [
+"Fire"
+],
+"acc": 110,
+"eva": 21,
+"pdd": 10
 },
 {
 "en": "King Slime",
@@ -485,6 +661,22 @@
 "aggro": true,
 "maps": [
 "1st Accompaniment <Last Stage>"
+],
+"strong": [
+"Fire",
+"Holy",
+"Ice",
+"Lightning"
+],
+"acc": 121,
+"eva": 11,
+"pdd": 15,
+"regen": 168,
+"splits": [
+{
+"n": "Slime",
+"c": 11
+}
 ]
 },
 {
@@ -499,7 +691,13 @@
 "Sleepy Dungeon III",
 "Tree Dungeon, Forest Up North VIII",
 "Tree Dungeon, Forest Up North VI"
-]
+],
+"strong": [
+"Poison"
+],
+"acc": 112,
+"eva": 22,
+"pdd": 20
 },
 {
 "en": "Jr. Wraith",
@@ -513,7 +711,14 @@
 "Line 2 <Area 2>",
 "Line 1 <Area 3>",
 "B2 <Subway Depot>"
-]
+],
+"weak": [
+"Fire",
+"Holy"
+],
+"acc": 112,
+"eva": 25,
+"pdd": 30
 },
 {
 "en": "Jr. Boogie 1",
@@ -527,7 +732,14 @@
 "The Valley of Death",
 "Another Sanctuary",
 "Perilous Descent II"
-]
+],
+"strong": [
+"Poison"
+],
+"debuff": true,
+"acc": 125,
+"eva": 26,
+"pdd": 50
 },
 {
 "en": "Jr. Boogie 2",
@@ -541,7 +753,14 @@
 "Perilous Descent I",
 "Deep Ant Tunnel I",
 "The Cave of Evil Eye I"
-]
+],
+"strong": [
+"Poison"
+],
+"debuff": true,
+"acc": 125,
+"eva": 26,
+"pdd": 50
 },
 {
 "en": "Stumpy",
@@ -552,7 +771,18 @@
 "aggro": true,
 "maps": [
 "Parched Land"
-]
+],
+"weak": [
+"Fire"
+],
+"strong": [
+"Lightning"
+],
+"buff": true,
+"acc": 114,
+"eva": 24,
+"pdd": 20,
+"regen": 192
 },
 {
 "en": "Lupin",
@@ -566,7 +796,10 @@
 "Hunting Ground in the Deep Forest II",
 "Warrior's Rocky Mountain",
 "Monkey Forest I"
-]
+],
+"acc": 116,
+"eva": 27,
+"pdd": 5
 },
 {
 "en": "Lorang",
@@ -579,7 +812,13 @@
 "Lorang and Clang",
 "Lorang Lorang Lorang",
 "Clang and Lorang"
-]
+],
+"weak": [
+"Lightning"
+],
+"acc": 116,
+"eva": 24,
+"pdd": 10
 },
 {
 "en": "Glowshroom",
@@ -593,7 +832,10 @@
 "Forgotten Dungeon Tunnel",
 "The Faded Canopy",
 "Primeval Forest I"
-]
+],
+"acc": 118,
+"eva": 25,
+"pdd": 15
 },
 {
 "en": "Cold Eye",
@@ -607,7 +849,16 @@
 "Drake's Meal Table",
 "Wild Kargo's Area",
 "Sanctuary Entrance II"
-]
+],
+"weak": [
+"Fire"
+],
+"strong": [
+"Ice"
+],
+"acc": 120,
+"eva": 25,
+"pdd": 10
 },
 {
 "en": "Mushmom",
@@ -618,7 +869,14 @@
 "aggro": true,
 "maps": [
 "Someone Else's House"
-]
+],
+"weak": [
+"Fire"
+],
+"acc": 130,
+"eva": 29,
+"pdd": 15,
+"regen": 344
 },
 {
 "en": "Raffle",
@@ -632,7 +890,16 @@
 "The Faded Canopy",
 "Forgotten Entrance I",
 "Primeval Forest III"
-]
+],
+"weak": [
+"Fire"
+],
+"strong": [
+"Ice"
+],
+"acc": 120,
+"eva": 25,
+"pdd": 20
 },
 {
 "en": "Zombie Lupin",
@@ -647,7 +914,13 @@
 "Monkey Forest II",
 "The Forest of Evil II",
 "Monkey Swamp II"
-]
+],
+"weak": [
+"Holy"
+],
+"acc": 121,
+"eva": 29,
+"pdd": 5
 },
 {
 "en": "Golden Stirge",
@@ -661,7 +934,10 @@
 "Forbidden Entrance",
 "Decayed Tunnel III",
 "Another Sanctuary"
-]
+],
+"acc": 133,
+"eva": 29,
+"pdd": 15
 },
 {
 "en": "Aqumander",
@@ -675,7 +951,16 @@
 "Primeval Forest III",
 "The End of Fleeting Light",
 "Primeval Forest II"
-]
+],
+"weak": [
+"Lightning"
+],
+"strong": [
+"Ice"
+],
+"acc": 123,
+"eva": 27,
+"pdd": 20
 },
 {
 "en": "Skeledog",
@@ -687,7 +972,13 @@
 "Remains <Tomb> I",
 "Remains <Tomb> II",
 "Remains <Tomb> III"
-]
+],
+"weak": [
+"Holy"
+],
+"acc": 135,
+"eva": 27,
+"pdd": 15
 },
 {
 "en": "Copper Drake",
@@ -698,7 +989,16 @@
 "East Rocky Mountain VII",
 "Dangerous Valley",
 "Dangerous Valley II"
-]
+],
+"weak": [
+"Ice"
+],
+"strong": [
+"Fire"
+],
+"acc": 124,
+"eva": 28,
+"pdd": 15
 },
 {
 "en": "Echopus",
@@ -712,7 +1012,13 @@
 "Perilous Descent II",
 "Primeval Forest II",
 "Primeval Forest I"
-]
+],
+"weak": [
+"Lightning"
+],
+"acc": 124,
+"eva": 28,
+"pdd": 10
 },
 {
 "en": "Tortie",
@@ -723,7 +1029,11 @@
 "Hot Sand",
 "Lorang Lorang Lorang",
 "Clang and Lorang"
-]
+],
+"magic": true,
+"acc": 125,
+"eva": 25,
+"pdd": 30
 },
 {
 "en": "Mummydog",
@@ -735,7 +1045,13 @@
 "Remains <Tomb> III",
 "Remains <Tomb> II",
 "Remains <Tomb> I"
-]
+],
+"weak": [
+"Holy"
+],
+"acc": 138,
+"eva": 29,
+"pdd": 15
 },
 {
 "en": "Rafflesia",
@@ -749,7 +1065,17 @@
 "Decayed Tunnel II",
 "The Valley of Death",
 "Decayed Tunnel III"
-]
+],
+"weak": [
+"Fire"
+],
+"strong": [
+"Ice",
+"Poison"
+],
+"acc": 126,
+"eva": 29,
+"pdd": 20
 },
 {
 "en": "Shade",
@@ -761,7 +1087,18 @@
 "undead": true,
 "maps": [
 "Cabin of the Forsaken"
-]
+],
+"weak": [
+"Holy"
+],
+"strong": [
+"Poison"
+],
+"debuff": true,
+"acc": 138,
+"eva": 35,
+"pdd": 30,
+"regen": 470
 },
 {
 "en": "Wraith",
@@ -775,7 +1112,14 @@
 "Line 2 <Area 2>",
 "Line 1 <Area 3>",
 "B3 <Subway Depot>"
-]
+],
+"weak": [
+"Holy"
+],
+"acc": 127,
+"eva": 32,
+"pdd": 30,
+"regen": 50
 },
 {
 "en": "Clang",
@@ -786,13 +1130,30 @@
 "Lorang and Clang",
 "Clang and Lorang",
 "Hot Sand"
-]
+],
+"weak": [
+"Lightning"
+],
+"acc": 128,
+"eva": 30,
+"pdd": 10
 },
 {
 "en": "Darkwood",
 "lv": 50,
 "hp": 50570,
-"exp": 5320
+"exp": 5320,
+"weak": [
+"Fire"
+],
+"strong": [
+"Lightning"
+],
+"buff": true,
+"acc": 141,
+"eva": 25,
+"pdd": 20,
+"regen": 505
 },
 {
 "en": "Drake",
@@ -804,7 +1165,14 @@
 "The Tunnel That Lost Light I",
 "Drake Hunting Ground",
 "The Tunnel That Lost Light II"
-]
+],
+"strong": [
+"Fire",
+"Ice"
+],
+"acc": 129,
+"eva": 27,
+"pdd": 15
 },
 {
 "en": "Duskmander",
@@ -818,7 +1186,16 @@
 "Perilous Descent III",
 "Precipice of Darkness",
 "The End of Fleeting Light"
-]
+],
+"weak": [
+"Ice"
+],
+"strong": [
+"Poison"
+],
+"acc": 129,
+"eva": 30,
+"pdd": 10
 },
 {
 "en": "Croco",
@@ -828,7 +1205,16 @@
 "maps": [
 "Dangerous Croko II",
 "Dangerous Croko I"
-]
+],
+"weak": [
+"Fire"
+],
+"strong": [
+"Ice"
+],
+"acc": 131,
+"eva": 31,
+"pdd": 10
 },
 {
 "en": "Myewood",
@@ -838,7 +1224,16 @@
 "maps": [
 "Lingering Regret",
 "Decayed Tunnel III"
-]
+],
+"weak": [
+"Fire"
+],
+"strong": [
+"Lightning"
+],
+"acc": 118,
+"eva": 29,
+"pdd": 20
 },
 {
 "en": "Malady",
@@ -848,7 +1243,17 @@
 "maps": [
 "The Forest of Evil II",
 "The Forest of Evil I"
-]
+],
+"weak": [
+"Holy"
+],
+"strong": [
+"Fire",
+"Ice"
+],
+"acc": 146,
+"eva": 33,
+"pdd": 5
 },
 {
 "en": "Zombie Mushmom",
@@ -860,7 +1265,14 @@
 "undead": true,
 "maps": [
 "The Grave of Mushmom"
-]
+],
+"weak": [
+"Holy"
+],
+"acc": 146,
+"eva": 37,
+"pdd": 10,
+"regen": 666
 },
 {
 "en": "Rotten Mushroom",
@@ -873,7 +1285,16 @@
 "Another Sanctuary",
 "Dilapidated Tomb",
 "Someone Else's Grave"
-]
+],
+"weak": [
+"Holy"
+],
+"strong": [
+"Poison"
+],
+"acc": 134,
+"eva": 34,
+"pdd": 20
 },
 {
 "en": "Stone Golem",
@@ -887,7 +1308,14 @@
 "Golem's Temple IV",
 "Golem's Temple II",
 "The Breathing Rock"
-]
+],
+"strong": [
+"Poison"
+],
+"buff": true,
+"acc": 120,
+"eva": 30,
+"pdd": 25
 },
 {
 "en": "Skeleton Soldier",
@@ -901,7 +1329,13 @@
 "Camp 3",
 "Remains <Tomb> II",
 "Remains <Tomb> III"
-]
+],
+"weak": [
+"Holy"
+],
+"acc": 147,
+"eva": 34,
+"pdd": 15
 },
 {
 "en": "Dark Stone Golem",
@@ -912,7 +1346,18 @@
 "Sleepy Dungeon V",
 "Sleepy Dungeon III",
 "Sleepy Dungeon IV"
-]
+],
+"weak": [
+"Holy"
+],
+"strong": [
+"Fire",
+"Poison"
+],
+"buff": true,
+"acc": 121,
+"eva": 31,
+"pdd": 5
 },
 {
 "en": "Sporewood",
@@ -923,7 +1368,18 @@
 "maps": [
 "Dilapidated Tomb",
 "Another Sanctuary"
-]
+],
+"weak": [
+"Fire",
+"Holy"
+],
+"strong": [
+"Poison"
+],
+"acc": 122,
+"eva": 32,
+"pdd": 20,
+"regen": 55
 },
 {
 "en": "Red Drake",
@@ -932,7 +1388,17 @@
 "exp": 211,
 "maps": [
 "Dangerous Valley II"
-]
+],
+"weak": [
+"Ice"
+],
+"strong": [
+"Fire"
+],
+"magic": true,
+"acc": 150,
+"eva": 35,
+"pdd": 15
 },
 {
 "en": "Rotten Mushmom",
@@ -944,7 +1410,20 @@
 "undead": true,
 "maps": [
 "Someone Else's Grave"
-]
+],
+"weak": [
+"Fire",
+"Holy"
+],
+"strong": [
+"Poison"
+],
+"magic": true,
+"status": true,
+"acc": 150,
+"eva": 39,
+"pdd": 20,
+"regen": 864
 },
 {
 "en": "Wild Kargo",
@@ -955,7 +1434,10 @@
 "Wild Kargo's Area",
 "Drake's Meal Table",
 "The Tunnel That Lost Light II"
-]
+],
+"acc": 138,
+"eva": 36,
+"pdd": 30
 },
 {
 "en": "Officer Skeleton",
@@ -969,7 +1451,13 @@
 "Camp 2",
 "Camp 1",
 "Remains <Cliff>"
-]
+],
+"weak": [
+"Holy"
+],
+"acc": 152,
+"eva": 37,
+"pdd": 15
 },
 {
 "en": "Faust",
@@ -977,7 +1465,15 @@
 "hp": 116580,
 "exp": 1064,
 "boss": true,
-"aggro": true
+"aggro": true,
+"weak": [
+"Holy"
+],
+"buff": true,
+"acc": 154,
+"eva": 45,
+"pdd": 10,
+"regen": 1160
 },
 {
 "en": "Tauromacis",
@@ -989,7 +1485,18 @@
 "Sanctuary Entrance II",
 "Sanctuary Entrance III",
 "Sanctuary Entrance IV"
-]
+],
+"weak": [
+"Ice"
+],
+"strong": [
+"Lightning"
+],
+"magic": true,
+"acc": 144,
+"eva": 41,
+"pdd": 25,
+"regen": 97
 },
 {
 "en": "Commander Skeleton",
@@ -1000,7 +1507,21 @@
 "maps": [
 "Remains <Cliff>",
 "Remains <Tomb> IV"
-]
+],
+"weak": [
+"Holy"
+],
+"strong": [
+"Ice"
+],
+"immune": [
+"Poison"
+],
+"debuff": true,
+"acc": 160,
+"eva": 42,
+"pdd": 15,
+"regen": 119
 },
 {
 "en": "Taurospear",
@@ -1010,7 +1531,18 @@
 "maps": [
 "Sanctuary Entrance IV",
 "Sanctuary Entrance III"
-]
+],
+"weak": [
+"Ice"
+],
+"strong": [
+"Lightning"
+],
+"magic": true,
+"acc": 147,
+"eva": 48,
+"pdd": 5,
+"regen": 120
 },
 {
 "en": "Jr. Balrog",
@@ -1021,7 +1553,18 @@
 "aggro": true,
 "maps": [
 "The Cursed Sanctuary"
-]
+],
+"weak": [
+"Holy"
+],
+"immune": [
+"Poison"
+],
+"magic": true,
+"acc": 163,
+"eva": 49,
+"pdd": 15,
+"regen": 1627
 },
 {
 "en": "Crimson Balrog",
@@ -1029,7 +1572,18 @@
 "hp": 741240,
 "exp": 6000,
 "boss": true,
-"aggro": true
+"aggro": true,
+"weak": [
+"Holy"
+],
+"immune": [
+"Poison"
+],
+"magic": true,
+"acc": 174,
+"eva": 57,
+"pdd": 15,
+"regen": 741
 },
 {
 "en": "Super Jr. Necki",
@@ -1042,7 +1596,11 @@
 "Physical Fitness Test <Level 4>",
 "The Deep Forest of Patience <Step 5>",
 "B1 <Area 1>"
-]
+],
+"acc": 999,
+"eva": 999,
+"pdd": 999,
+"invincible": true
 },
 {
 "en": "Super Ribbon Pig",
@@ -1051,7 +1609,11 @@
 "exp": 0,
 "maps": [
 "Utah's Pig Farm"
-]
+],
+"acc": 999,
+"eva": 999,
+"pdd": 999,
+"invincible": true
 },
 {
 "en": "Super Slime",
@@ -1060,7 +1622,11 @@
 "exp": 0,
 "maps": [
 "The Deep Forest of Patience <Step 5>"
-]
+],
+"acc": 999,
+"eva": 999,
+"pdd": 999,
+"invincible": true
 },
 {
 "en": "Super Stirge",
@@ -1070,7 +1636,11 @@
 "maps": [
 "B1 <Area 2>",
 "B3 <Area 1>"
-]
+],
+"acc": 999,
+"eva": 999,
+"pdd": 999,
+"invincible": true
 },
 {
 "en": "Ultra Jr. Necki 1",
@@ -1079,7 +1649,11 @@
 "exp": 0,
 "maps": [
 "Coconut Harvest"
-]
+],
+"acc": 999,
+"eva": 1999,
+"pdd": 999,
+"invincible": true
 }
 ]
 }

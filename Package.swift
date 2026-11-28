@@ -18,6 +18,6 @@ let package = Package(
 )
 
 // 只在本机有的测试程序（private/ 不进仓库）
-for n in ["pipeline-test", "capture-test", "quick-test"] where FileManager.default.fileExists(atPath: Context.packageDirectory + "/private/Sources/\(n)/main.swift") {
+for n in ["capture-test", "quick-test"] where FileManager.default.fileExists(atPath: Context.packageDirectory + "/private/Sources/\(n)/main.swift") {
     package.targets.append(.executableTarget(name: n, dependencies: ["TranslatorCore"], path: "private/Sources/\(n)"))
 }

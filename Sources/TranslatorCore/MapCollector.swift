@@ -1,4 +1,4 @@
-// 自己走图采集：只记“从哪张图的什么位置走到了哪张图”，不用 Maps.json 里的任何内容，以后可以单独拿来做导航。
+// 自己走图采集：只记“从哪张图的什么位置走到了哪张图”；和知识包（GuideMaps.mogu）合起来给带路用。
 // 地名用屏幕上小地图标题的英文；位置只记在小地图里的比例。只看截图，不碰游戏。
 import CoreGraphics
 import Foundation
@@ -8,6 +8,7 @@ public struct MapSample: Sendable {
     public var titlePrint: Int                 // 标题文字的指纹
     public var me: CGPoint?                    // 黄点，画面里的点
     public var rings: [CGPoint]                // 蓝圈
+    public var npcs: [CGPoint] = []            // 绿点（NPC）
     public var view: CGSize
     public var pix: MiniPix? = nil
     public init(titlePrint: Int, me: CGPoint?, rings: [CGPoint], view: CGSize) { self.titlePrint = titlePrint; self.me = me; self.rings = rings; self.view = view }
@@ -40,6 +41,8 @@ public struct WalkedMap: Codable, Sendable, Equatable {
     public var h: Double? = nil, town: String? = nil
     /// 整张小地图的宽、高（点，知识包量的小地图图片尺寸）。旧版没有
     public var w: Double? = nil, mh: Double? = nil
+    /// 攻略资料里才有：是不是城镇、这张图最多同时刷几只怪、刷怪快慢（OSMS mob_capacity / mob_rate）
+    public var isTown: Bool? = nil, cap: Int? = nil, rate: Double? = nil
     /// 走通的门：同一目标图算一个
     public var walked: Int { exits.filter(\.door).count }
     public init(street: String, name: String) { self.street = street; self.name = name }
@@ -66,6 +69,7 @@ extension MiniMap {
             v[y * W + x] = UInt16((k.0 >> 4) << 8 | (k.1 >> 4) << 4 | k.2 >> 4)
         } } }
         var out = MapSample(titlePrint: h, me: me.map { CGPoint(x: ($0.x - c.minX) / S, y: ($0.y - c.minY) / S) }, rings: rings, view: CGSize(width: c.width / S, height: c.height / S))
+        out.npcs = dots(p, c, s, minArea: 6, maxArea: 70, green).filter { $0.n >= 8 * s * s }.map { CGPoint(x: ($0.x - c.minX) / S, y: ($0.y - c.minY) / S) }
         out.pix = MiniPix(w: W, h: H, v: v)
         return out
     }
@@ -105,18 +109,58 @@ public final class MapCollector {
     private var edgeSpot: (x: Double?, y: Double?)?
     /// 资料里整张小地图有多宽（点）：图比画面宽时先用它算“比画面多出多少”，不用等走到两头（自己走出来的优先）
     public var widths: [String: Double] = [:]
+    /// 资料里整张小地图有多高（点）：上下会滚的图先用它算“比画面多出多少”（2026-11-27 Perion 高度一直读不出，门在上一层被说成“到了”）
+    public var heights: [String: Double] = [:]
+    /// 资料里每张图看得见的门（蓝圈）在整张小地图上的位置：画面里的蓝圈和它对上，就直接知道画面在整张图的哪里
+    public var doorSpots: [String: [CGPoint]] = [:]
+    /// 资料里每张图 NPC 的整图位置（小地图上的绿点）
+    public var npcSpots: [String: [CGPoint]] = [:]
+    /// 最近一次用蓝圈对上的（日志用）
+    public private(set) var anchored: (k: String, dx: Double, dy: Double, n: Int)?
+
+    /// 画面里的蓝圈 → 资料里的门：找一个平移，让最多的蓝圈落在门上（4 点以内）。
+    /// 至少对上 2 个才算；这张图只有 1 扇门、画面里也只有 1 个蓝圈时 1 个也算。两种平移一样好、差得远就不猜
+    /// 绿点（NPC）也一样：蓝圈只能对门、绿点只能对 NPC，两种一起算对上几个
+    public static func anchor(rings: [CGPoint], doors: [CGPoint], greens: [CGPoint] = [], npcs: [CGPoint] = []) -> CGPoint? {
+        let pairs = [(rings, doors), (greens, npcs)].filter { !$0.0.isEmpty && !$0.1.isEmpty }
+        guard !pairs.isEmpty else { return nil }
+        var cands: [(o: CGPoint, n: Int, err: Double)] = []
+        for (seen, ref) in pairs { for r in seen { for d in ref {
+            let o = CGPoint(x: d.x - r.x, y: d.y - r.y)
+            var n = 0, err = 0.0
+            for (s2, r2) in pairs { for q in s2 {
+                let e = r2.map { hypot(q.x + o.x - $0.x, q.y + o.y - $0.y) }.min() ?? 99
+                if e <= 4 { n += 1; err += e }
+            } }
+            cands.append((o, n, err))
+        } } }
+        guard let best = cands.max(by: { ($0.n, -$0.err) < ($1.n, -$1.err) }) else { return nil }
+        let seenAll = pairs.map(\.0.count).reduce(0, +), refAll = pairs.map(\.1.count).reduce(0, +)
+        let need = seenAll == 1 && refAll == 1 ? 1 : 2
+        guard best.n >= need else { return nil }
+        if cands.contains(where: { $0.n == best.n && hypot($0.o.x - best.o.x, $0.o.y - best.o.y) > 6 }) { return nil }
+        return best.o
+    }
+    private var hintSy: (k: String, v: Double)?
     private func follow(_ k: String, _ s: MapSample) {
         if track == nil {
             let hint = widths[k].map { max(0, $0 - Double(s.view.width)) }
-            track = MapTrack(sx: maps[k]?.sx ?? hint, sy: maps[k]?.sy)
+            let hintY = heights[k].map { max(0, $0 - Double(s.view.height)) }
+            track = MapTrack(sx: maps[k]?.sx ?? hint, sy: maps[k]?.sy ?? hintY)
             if maps[k]?.sx == nil, let h = hint { hintSx = (k, h) } else { hintSx = nil }
+            if maps[k]?.sy == nil, let h = hintY { hintSy = (k, h) } else { hintSy = nil }
         }
-        let r = track!.feed(s)
+        var r = track!.feed(s)
+        // 蓝圈对上资料里的门：画面在整张图的哪里是直接看出来的，比按滚动推的准（2026-11-27 Perion 推成最上层，实际在中间层）
+        if let m = s.me, let o = Self.anchor(rings: s.rings, doors: doorSpots[k] ?? [], greens: s.npcs, npcs: npcSpots[k] ?? []) {
+            r = (Double(m.x + o.x), Double(m.y + o.y))
+            anchored = (k, Double(o.x), Double(o.y), s.rings.count + s.npcs.count)
+        }
         // 黄点这一下没看到：滚动照样记着，位置用上一次的会错，先空着
         spot = r
         // 只用资料推的、还没自己走出来：不存（存下的要是两头走过算出来的）
         if let v = track!.x.spare, hintSx?.k != k || abs(hintSx!.v - v) > 0.01, maps[k]?.sx.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sx = v; learnedSx = (k, v, hintSx?.k == k ? hintSx?.v : nil) }
-        if let v = track!.y.spare, maps[k]?.sy.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sy = v }
+        if let v = track!.y.spare, hintSy?.k != k || abs(hintSy!.v - v) > 0.01, maps[k]?.sy.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sy = v }
     }
 
     public init(maps: [String: WalkedMap] = [:]) { self.maps = maps; mergeGarbled() }

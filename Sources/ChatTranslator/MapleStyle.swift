@@ -93,17 +93,6 @@ final class MapleButton: NSButton {
     }
 }
 
-/// 和 MapleButton 一样的蓝按钮（SwiftUI 用）
-struct MapleButtonStyle: ButtonStyle {
-    func makeBody(configuration c: Configuration) -> some View {
-        let top = Color(nsColor: Maple.rgb(60, 160, 225)), low = Color(nsColor: Maple.rgb(26, 106, 170))
-        c.label.font(.system(size: 10, weight: .bold)).foregroundStyle(.white).lineLimit(1).fixedSize()
-            .padding(.horizontal, 8).frame(height: 16)
-            .background(RoundedRectangle(cornerRadius: 2.5).fill(LinearGradient(colors: [c.isPressed ? low : top, low], startPoint: .top, endPoint: .bottom)))
-            .overlay(RoundedRectangle(cornerRadius: 2.5).strokeBorder(Color(nsColor: Maple.rgb(30, 50, 80)), lineWidth: 1))
-            .contentShape(Rectangle())
-    }
-}
 
 /// 页签：选中粉红、其余灰，下面一条红线（和背包、任务窗口一样）
 struct MapleTabs<T: Hashable>: View {

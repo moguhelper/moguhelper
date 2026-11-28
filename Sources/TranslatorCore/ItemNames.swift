@@ -16,7 +16,13 @@ public enum ItemNames {
     }()
     /// 英文名单（知识包）
     public static let all: [String] = table.map(\.en)
-    private struct I: Decodable { var en: String; var k: String?; var p: Int? }
+    /// lv 需求等级；req 需求属性（STR/DEX/INT/LUK/POP）；cls 能用的职业；inc 加的属性；slots 能砸几张卷；spd 攻速；wt 武器种类；scroll 卷轴成功率和加什么；q 任务物品
+    struct Scroll: Decodable { var rate: Int; var inc: [String: Int]? }
+    private struct I: Decodable {
+        var en: String; var k: String?; var p: Int?
+        var lv: Int?; var req: [String: Int]?; var cls: [String]?; var inc: [String: Int]?
+        var slots: Int?; var spd: Int?; var wt: String?; var scroll: Scroll?; var q: Bool?; var untradable: Bool?
+    }
     private static let table: [I] = {
         struct F: Decodable { var items: [I] }
         let u = ProcessInfo.processInfo.environment["CT_ITEMNAMES"].map { URL(fileURLWithPath: $0) } ?? Bundle.main.url(forResource: "ItemNames", withExtension: "json")
@@ -29,31 +35,44 @@ public enum ItemNames {
     public static func kind(_ en: String) -> String? { kinds[key(en)] }
     /// 卖给 NPC 商店一个多少钱（知识包，OSMS 客户端数据；和玩家在商店读到的核对过）。自己在商店读到的价钱优先，这个只补没读到的
     public static func sell(_ en: String) -> Int? { prices[key(en)] }
-    private static let byKey: [String: String] = { var m: [String: String] = [:]; for n in table.map(\.en) { m[key(n)] = m[key(n)] ?? n }; return m }()
-    private static let keyed: [(String, [Character])] = table.map(\.en).map { ($0, Array(key($0))) }
+    private static let byKey: [String: I] = { var m: [String: I] = [:]; for i in table { m[key(i.en)] = m[key(i.en)] ?? i }; return m }()
+    /// 能用的职业（英文，OSMS 写法 Warrior/Magician/Bowman/Thief/Pirate）；nil = 不限或不知道
+    public static func classes(_ en: String) -> [String]? { byKey[key(en)]?.cls }
+    /// 需求等级
+    public static func level(_ en: String) -> Int? { byKey[key(en)]?.lv }
+    /// 一句话的资料（只有事实，自己的话）：“15 级 · 战士 · 力量 30 敏捷 10 · 攻击力 +32 · 能砸 7 张卷 · 单手剑”
+    public static func facts(_ en: String) -> String? {
+        guard let i = byKey[key(en)] else { return nil }
+        var t: [String] = []
+        if let l = i.lv { t.append("\(l) 级") }
+        if let c = i.cls, !c.isEmpty { t.append(c.map { PackWords.job($0) }.joined(separator: "、")) }
+        if let r = i.req, !r.isEmpty { t.append(PackWords.stats(r, plus: false)) }
+        if let n = i.inc, !n.isEmpty { t.append(PackWords.stats(n, plus: true)) }
+        if let w = i.wt { t.append(PackWords.weapon(w)) }
+        if let s = i.spd { t.append("攻速 \(s)") }
+        if let s = i.slots { t.append("能砸 \(s) 张卷") }
+        if let s = i.scroll { t.append("成功率 \(s.rate)%" + (s.inc.map { $0.isEmpty ? "" : "，" + PackWords.stats($0, plus: true) } ?? "")) }
+        if i.q == true { t.append("任务物品") }
+        if i.untradable == true { t.append("不能交易") }
+        return t.isEmpty ? nil : t.joined(separator: " · ")
+    }
+    /// 后面接一句“你能用 / 你用不了”（知道自己职业、物品限职业时）
+    public static func usable(_ en: String, job: String? = JobName.current) -> String {
+        guard let c = classes(en), !c.isEmpty, let j = job.flatMap(JobName.base) else { return "" }
+        return c.contains(j) ? "（你能用）" : "（你的职业用不了）"
+    }
+    private static let snapper = NameSnap(table.map(\.en), rule: .items)
 
     /// 中文名（我们自己翻的）；没有返回 nil，交给系统翻译
     public static func zh(_ en: String) -> String? { zhTable[key(en)] }
-    /// 认错一两个字母的 → 名单里的写法。长的名字可以错 2 个，短的 1 个，4 个字母以下不改；两个一样像不猜
-    public static func fix(_ s: String) -> String? {
-        let k = Array(key(s))
-        if let n = byKey[String(k)] { return n }
-        let lim = k.count >= 12 ? 2 : k.count >= 6 ? 1 : 0
-        guard lim > 0 else { return nil }
-        var best: [String] = [], bd = Int.max
-        for (n, nk) in keyed where abs(nk.count - k.count) <= lim && nk.filter(\.isNumber) == k.filter(\.isNumber) {
-            let d = Fuzzy.distance(k, nk, limit: lim)
-            guard d <= lim else { continue }
-            if d < bd { bd = d; best = [n] } else if d == bd { best.append(n) }
-        }
-        return Set(best).count == 1 ? best[0] : nil
-    }
+    /// 认错一两个字母的 → 名单里的写法（规则见 NameSnap.Rule.items）
+    public static func fix(_ s: String) -> String? { snapper.fix(s) }
     /// 任务目标名：认错的字母按名单改回（Blue Mushroom Caa），图标边缘粘在前面的杂字去掉（SaPig's Ribbon）。对不上原样返回
     public static func clean(_ s: String) -> String {
         if let f = fix(s) { return f }
         let a = Array(s)
         for n in 1...3 where a.count > n + 4 && a[n].isUppercase {
-            if let f = byKey[key(String(a[n...]))] { return f }
+            if let f = snapper.exact(String(a[n...])) { return f }
         }
         // 最后一个词被挡住认花了（Blue Mushroom aza）：前面的词都对、最后一个词一样长，名单里只有一个
         let w = s.split(separator: " ").map(String.init)

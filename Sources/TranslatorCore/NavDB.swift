@@ -33,6 +33,8 @@ public struct NavTarget: Codable, Sendable, Equatable {
     }
     /// 几级才能交（屏幕上写的“Reaching Level 10”）
     public var level: Int? = nil
+    /// 屏幕上的英文标题（任务的身份按它对任务卡；title 是翻译出来的中文，每次可能不一样）
+    public var enTitle: String? = nil
     public init(title: String, notStarted: Bool = false) { self.title = title; self.notStarted = notStarted }
 }
 
@@ -55,27 +57,11 @@ public final class NavDB: @unchecked Sendable {
     public func hasMob(_ en: String) -> Bool { MobIndex.isMob(en) }
     /// 整段就是一个怪物名，只认错一个字母（Stume → Stump）：改回来。本来就是名字、是普通单词、像好几个名字的不动
     public func fixName(_ s: String) -> String {
-        let k = Fuzzy.normalize(s)
-        guard k.count >= 5 else { return s }
-        var hit = Set<String>()
-        for n in MobIndex.names {
-            let m = Fuzzy.normalize(n)
-            if m == k { return s }
-            if abs(m.count - k.count) <= 1, Fuzzy.distance(k, m, limit: 1) <= 1 { hit.insert(n) }
-        }
-        guard hit.count == 1, let n = hit.first else { return s }
+        guard MobIndex.strict.exact(s) == nil, let n = MobIndex.strict.fix(s) else { return s }
         let words = s.split(separator: " ").map { $0.lowercased() }
         return words.count == 1 && SpellCheck.isCorrect(words[0]) ? s : n
     }
 
-    /// “Reaching Level 10”“Only characters at Level 12 or higher can complete this quest.”
-    public static func needLevel(_ texts: [String]) -> Int? {
-        for t in texts {
-            guard let r = t.range(of: "(^\\W{0,3}reach(ing)? (level|lv\\.?) ?[0-9]{1,3}\\W{0,3}$|level [0-9]{1,3} or higher can complete)", options: [.regularExpression, .caseInsensitive]) else { continue }
-            if let n = Int(t[r].filter(\.isNumber)), (2...250).contains(n) { return n }
-        }
-        return nil
-    }
 
     // MARK: 进度（任务详情里的 “75 / 75”）
 
@@ -91,8 +77,6 @@ public final class NavDB: @unchecked Sendable {
         return out
     }
 
-    /// 任务给你、要你用掉的东西（要求剩 0 个）：任务卡里没有这种写法，看不出来
-    public func useUp(_ name: String, target t: NavTarget) -> Bool { false }
 
     /// 这个目标要打哪种怪（打怪目标就是它；交物品的按物品名开头猜：Blue Mushroom Cap → Blue Mushroom）
     public func mob(forObjective name: String, target t: NavTarget) -> String? {

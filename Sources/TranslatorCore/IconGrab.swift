@@ -73,24 +73,6 @@ public enum IconGrab {
         }
         return nil
     }
-    /// 和标准图标比（自检用）：允许整体错开几格，返回对得上的比例
-    public static func similarity(_ a: Icon, _ ref: CGImage) -> Double {
-        guard let r = MiniMap.Pix(ref) else { return 0 }
-        var best = 0.0
-        for oy in -2...(34 - r.h) { for ox in -2...(34 - r.w) {
-            var n = 0, ok = 0
-            for y in 0..<r.h { for x in 0..<r.w {
-                let c = r.rgb(x, y), X = x + ox, Y = y + oy
-                guard max(c.0, c.1, c.2) - min(c.0, c.1, c.2) > 45 else { continue }
-                n += 1
-                guard X >= 0, Y >= 0, X < 32, Y < 32 else { continue }
-                let i = (Y * 32 + X) * 4
-                if a.px[i + 3] > 0, abs(Int(a.px[i]) - c.0) < 12, abs(Int(a.px[i + 1]) - c.1) < 12, abs(Int(a.px[i + 2]) - c.2) < 12 { ok += 1 }
-            } }
-            if n > 0 { best = max(best, Double(ok) / Double(n)) }
-        } }
-        return best
-    }
 }
 
 extension IconGrab {

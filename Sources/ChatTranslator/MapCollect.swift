@@ -23,10 +23,17 @@ final class MapCollectModel: ObservableObject {
     }
 
     /// 导入资料里的图（认花的标题按它纠正）
-    func setReference(_ l: [(String, (String, String))], widths: @autoclosure () -> [String: Double] = [:]) {
+    /// 资料里看得见的门的整图位置（和带路用的同一套坐标）
+    func setDoors(_ d: @autoclosure () -> [String: [CGPoint]], npcs n: @autoclosure () -> [String: [CGPoint]]) {
+        if collector.doorSpots.isEmpty { let v = d(); if !v.isEmpty { collector.doorSpots = v; trace("collect: 资料里有门位置的图 \(v.count) 张（蓝圈对门定位）") } }
+        if collector.npcSpots.isEmpty { let v = n(); if !v.isEmpty { collector.npcSpots = v; trace("collect: 资料里有 NPC 位置的图 \(v.count) 张（绿点对 NPC 定位）") } }
+    }
+    private var anchorLog = ""
+    func setReference(_ l: [(String, (String, String))], widths: @autoclosure () -> [String: Double] = [:], heights: @autoclosure () -> [String: Double] = [:]) {
         if let s = collector.learnedSx { trace("collect: \(s.k) 整图比画面多 \(Int(s.v)) 点（自己走出来的；资料推的 \(s.hint.map { String(Int($0)) } ?? "无")）"); collector.learnedSx = nil }
         // 宽度要单独补：参考图可能先从别处设好了（21:30 那版因此一直没用上）
         if collector.widths.isEmpty { let w = widths(); if !w.isEmpty { collector.widths = w; trace("collect: 资料里有整图宽度的图 \(w.count) 张") } }
+        if collector.heights.isEmpty { let h = heights(); if !h.isEmpty { collector.heights = h; trace("collect: 资料里有整图高度的图 \(h.count) 张") } }
         guard l.count != collector.reference.count else { return }
         var d: [String: (street: String, name: String)] = [:]
         for (k, v) in l { d[k] = (v.0, v.1) }
@@ -47,6 +54,17 @@ final class MapCollectModel: ObservableObject {
             if let d = try? JSONEncoder().encode(maps) { try? d.write(to: url, options: .atomic) }
             trace("collect: 室内图（一行标题）在 \(t.name)"); onChange?(); onMe?()
         }
+    }
+
+    /// 室内图：左上角只有一行“街道 : 图名”，按宽的截一块读
+    private func oneLinePass(_ locator: GameWindowLocator, _ g: GameWindowInfo, _ client: OCRClient, _ win: CGRect) async {
+        guard Date().timeIntervalSince(lineAt) > 2 else { return }
+        lineAt = Date()
+        let r = CGRect(x: 0, y: 28, width: 320, height: 80).intersection(win)
+        guard let img = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }),
+              let lines = await withTimeout(3, { client.recognize(img) }) else { onNotice?(client.notice); return }
+        onNotice?(nil)
+        titleLine(lines.map(\.text), known: knownStreets?() ?? [])
     }
 
     // MARK: 每张图有哪些怪（没有怪物资料时）
@@ -174,7 +192,13 @@ final class MapCollectModel: ObservableObject {
     var steadyMap: String? { Date().timeIntervalSince(enteredAt) > 3 ? collector.current : nil }
     var onChange: (() -> Void)?
 
-    /// 每 0.5 秒一次：截小地图那一块；标题变了才识别文字
+    /// 识别卡住 / 还没准备好时的原因（任务助手认不出地图时显示），好了给 nil
+    var onNotice: ((String?) -> Void)?
+    /// 自己走过的、资料里有的街道（室内一行标题只认这些，防止认花的当成新图）
+    var knownStreets: (() -> Set<String>)?
+    private var lineAt = Date.distantPast
+
+    /// 每 0.5 秒一次：截小地图那一块；标题变了才识别文字。找不到小地图窗口（室内只有一行标题）时每 2 秒读一次那行标题
     func tick(locator: GameWindowLocator, g: GameWindowInfo, client: OCRClient) async {
         guard !busy else { return }
         busy = true; defer { busy = false }
@@ -184,7 +208,7 @@ final class MapCollectModel: ObservableObject {
             guard let small = await withTimeout(2, { await locator.capture(g, rect: win, outputScale: 1) }) else { return }
             rect = await Task.detached { MiniMap.find(in: small, scale: 1) }.value
         }
-        guard let b = rect else { return }
+        guard let b = rect else { await oneLinePass(locator, g, client, win); return }
         let area = CGRect(x: b.minX - 4, y: b.minY - 2, width: b.width + 8, height: 320).intersection(win)
         guard let img = await withTimeout(2, { await locator.capture(g, rect: area, outputScale: 2) }) else { return }
         // 标题文字：左边约 42 点是地区图标
@@ -221,6 +245,7 @@ final class MapCollectModel: ObservableObject {
         }
         if let m = s.me, s.view.width > 0, !collector.needsTitle(s) { meFx = Double(m.x / s.view.width); viewW = Double(s.view.width); meAt = now } else if now.timeIntervalSince(meAt) > 3 { meFx = nil }
         current = collector.current; onMe?()
+        if let a = collector.anchored { let l = "\(a.k) \(Int(a.dx)),\(Int(a.dy))"; if l != anchorLog { anchorLog = l; trace("collect: 蓝圈绿点对上 \(a.k) 画面偏移 \(l)（看到 \(a.n) 个参照）") } }
         if fed {
             maps = collector.maps; current = collector.current
             if let d = try? JSONEncoder().encode(maps) { try? d.write(to: url, options: .atomic) }

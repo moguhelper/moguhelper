@@ -278,28 +278,6 @@ public enum TooltipDetector {
         return (cleaned, hash)
     }
 
-    /// 识别出的行整理成“物品名 + 说明段落”。说明里折行的句子拼回一段，属性行（含冒号或数字开头）单独成行。
-    public static func structure(_ lines: [OCRLine]) -> (title: String, body: [String]) {
-        let ls = lines
-            .filter { $0.text.filter(\.isLetter).count >= 2 }
-            .sorted { $0.minY < $1.minY }
-        guard let first = ls.first else { return ("", []) }
-        var body: [String] = []
-        let maxRight = ls.dropFirst().map(\.maxX).max() ?? 1
-        var prevFull = false
-        for l in ls.dropFirst() {
-            let t = l.text.trimmingCharacters(in: .whitespaces)
-            let isStat = t.contains(":") || t.first?.isNumber == true
-            if let last = body.last, !isStat, prevFull || t.first?.isLowercase == true,
-               !(last.hasSuffix(".") || last.hasSuffix("!") || last.hasSuffix("?") || last.contains(":")) {
-                body[body.count - 1] = ChatParser.joinWrapped(last, t)
-            } else {
-                body.append(t)
-            }
-            prevFull = l.maxX > maxRight * 0.8
-        }
-        return (first.text.trimmingCharacters(in: .whitespaces), body)
-    }
 }
 
 /// 物品说明框整理后的内容

@@ -1,4 +1,4 @@
-// 没有资料表时，从屏幕上的文字看任务找谁接。
+// 从屏幕上的文字看任务找谁接（任务卡里没写、或同名多个版本时用）。
 import Foundation
 
 public enum TipPlan {

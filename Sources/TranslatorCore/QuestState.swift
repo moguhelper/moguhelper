@@ -1,0 +1,209 @@
+// 任务模型（重构第 1 步，2026-11-27）：任务 = 任务卡（步骤、交给谁）+ 自己看到的（接没接、每步进度、谁那里显示可完成）
+// → 步骤清单 + 能不能交 + 下一步。面板、带路以后都只照它画，不再各自判断。
+// 只用事实，不认冒险岛的画面：读屏的结果当“看到的”交进来；换游戏只换任务卡和读屏。
+// 规矩：
+// - 任务身份是卡上的英文标题（翻译出来的中文每次可能不一样，不能当身份）。
+// - 卡上写了的不加问号；卡上是“收集”的就是收集（盖子不会变成“打”）。
+// - 看不到进度 = 不知道，不当成做完；卡上步骤是空的 = 资料里没有，不是“什么都不用做”。
+// - 卡上有步骤时，读到的名字对不上任何一步就丢掉（认花的）；卡上没步骤时，看到什么记什么（来源标“看到的”）。
+import Foundation
+
+/// 读屏看到的一个任务（任务窗口、追踪框、NPC 对话）
+public struct QuestSeen: Sendable, Equatable {
+    /// 屏幕上的英文标题（可能认花）
+    public var title: String
+    /// 正文（英文，找“交给谁”用；没有就空）
+    public var text = ""
+    /// 接没接：true 进行中 / false 可接 / nil 看不出来
+    public var accepted: Bool? = nil
+    /// 读到的进度：名字 → [有几个, 要几个]
+    public var progress: [String: [Int]] = [:]
+    public init(title: String, text: String = "", accepted: Bool? = nil, progress: [String: [Int]] = [:]) {
+        self.title = title; self.text = text; self.accepted = accepted; self.progress = progress
+    }
+}
+
+public struct QuestStep: Sendable, Equatable {
+    public enum Kind: String, Sendable { case kill = "打", collect = "收集" }
+    public enum Source: String, Sendable { case card = "任务卡", note = "自己写的经验", seen = "看到的" }
+    public var kind: Kind
+    /// 英文名（卡上的写法）
+    public var what: String
+    /// 要几个：卡上写的，看到进度时以看到的为准；不知道是 nil
+    public var need: Int?
+    /// 有几个：没看到是 nil（= 不知道，不是 0）
+    public var have: Int?
+    /// 打哪种怪掉（收集的东西）
+    public var from: [String] = []
+    /// from 是推的：资料里没写谁掉，按这个任务要打的怪算（Searching for Fossils：化石被绿蘑菇、斧头树桩偷走了）
+    public var fromGuess = false
+    /// 去哪几张图（打怪的多在哪、东西掉的怪多在哪）
+    public var maps: [String] = []
+    public var src: Source
+    /// 不用去弄的东西：“start” 接任务时 NPC 给的，“prev” 上一个任务给的（OSMS start_items / 前置任务的奖励）
+    public var given: String? = nil
+    /// 做完没有：看到进度才知道
+    public var done: Tri {
+        guard let have, let need else { return .unknown }
+        return have >= need ? .yes : .no
+    }
+}
+
+public struct QuestState: Sendable, Equatable {
+    public enum Next: Sendable, Equatable {
+        /// 还没接：去找谁接（不知道是 nil）
+        case accept(NpcFact?)
+        /// 做第几步（steps 里的下标）
+        case step(Int)
+        /// 去交（不知道交给谁是 nil）
+        case turnIn(NpcFact?)
+        /// 资料里没写要做什么、也没看到进度
+        case unknown
+    }
+    /// 卡上的英文标题；没对上卡就是屏幕上读到的
+    public var title: String
+    /// 对上的任务卡（同名几个版本的取第一个）；nil = 卡上没有这个任务
+    public var cardId: String?
+    public var accepted: Tri
+    public var steps: [QuestStep]
+    /// 找谁接、交给谁
+    public var giver: NpcFact?
+    public var turnIn: NpcFact?
+    /// 几级才能接（任务卡）；能反复做
+    public var minLevel: Int?
+    public var repeatable = false
+    /// 奖励（任务卡）；轮换任务的说明（“每周轮换”）
+    public var reward: QuestReward?
+    public var rotation: String?
+    /// 奖励一行中文，按自己的职业挑
+    public var rewardText: String? { reward.map { $0.text(job: JobName.current.flatMap(JobName.base)) }.flatMap { $0.isEmpty ? nil : $0 } }
+    /// 只要找人说话：OSMS 全量卡上没有要打、要带的（OSMS 的要求是完整的，空 = 真的不用，不是“资料里没有”）
+    public var talkOnly = false
+    /// 同一条任务线接下来的任务要什么（任务正文常把后面要带的东西一起写出来，Mrs. Ming Ming's Second Worry）
+    public struct Need: Sendable, Equatable { public var what: String, n: Int?, kill: Bool }
+    public struct Later: Sendable, Equatable { public var title: String, needs: [Need] }
+    public var later: [Later] = []
+    /// 读到了但对不上卡上任何一步的名字（日志用）
+    public var dropped: [String] = []
+
+    /// 能不能交：有没做完的 = 不能；每步都看到做完 = 能；其余不知道
+    public var ready: Tri {
+        if steps.contains(where: { $0.done == .no }) { return .no }
+        if !steps.isEmpty, steps.allSatisfy({ $0.done == .yes }) { return .yes }
+        if talkOnly, steps.isEmpty, accepted == .yes { return .yes }
+        return .unknown
+    }
+
+    /// 下一步：没接 → 去接；有没做完（或不知道做没做）的步骤 → 按卡上的顺序做第一个；都做完 → 去交；
+    /// 卡上没步骤、也没看到进度 → 知道交给谁就去找他（推出来的会带 sure = false），否则不知道
+    public var next: Next {
+        if accepted == .no { return .accept(giver) }
+        if let i = steps.firstIndex(where: { $0.done == .no }) ?? steps.firstIndex(where: { $0.done == .unknown }) { return .step(i) }
+        if !steps.isEmpty { return .turnIn(turnIn) }
+        return turnIn.map { .turnIn($0) } ?? .unknown
+    }
+
+    /// 日志用一行
+    public var summary: String {
+        let s = steps.map { "\($0.kind.rawValue) \($0.what) \($0.have.map(String.init) ?? "?")/\($0.need.map(String.init) ?? "?")〔\($0.src.rawValue)〕" }.joined(separator: "，")
+        let n: String
+        switch next {
+        case .accept(let f): n = "去接" + (f.map { " \($0.label)" } ?? "（不知道找谁）")
+        case .step(let i): n = "\(steps[i].kind.rawValue) \(steps[i].what)"
+        case .turnIn(let f): n = "去交" + (f.map { " \($0.label)〔\($0.src.rawValue)〕" } ?? "（不知道交给谁）")
+        case .unknown: n = "不知道"
+        }
+        return "\(title)\(cardId == nil ? "（卡上没有）" : "")：接了 \(accepted.rawValue)；\(s.isEmpty ? "步骤不知道" : s)；能交 \(ready.rawValue)；下一步 \(n)" + (dropped.isEmpty ? "" : "；丢掉认花的 \(dropped)") + (rewardText.map { "；奖励 " + $0 } ?? "") + (rotation.map { "；" + $0 } ?? "") + (talkOnly ? "；只要说话" : "") + (later.isEmpty ? "" : "；后面要 " + later.map { "\($0.title)：" + $0.needs.map { ($0.kill ? "打 " : "") + $0.what + ($0.n.map { " ×\($0)" } ?? "") }.joined(separator: "、") }.joined(separator: " | "))
+    }
+
+    // MARK: 算出来
+
+    /// 任务卡 + 看到的 → 任务状态。names：见过的 NPC 名字（从正文读“交给谁”用）
+    public static func make(_ seen: QuestSeen, names: [String] = []) -> QuestState {
+        // 正文开头就是卡上的标题：以它为准。任务窗口左边列表里写的常是任务线的名字（截断的 “Mrs. Ming Ming's Secon…”），
+        // 右边正文开头才是现在这个任务（“Estelle's Request …”，2026-11-28 用户截图）
+        // 正文开头常是窗口标题本身（截断的任务线名 “Mrs. Ming Ming's Secon...”）：先去掉，再看正文开头是哪个任务
+        var body = seen.text.trimmingCharacters(in: .whitespaces)
+        let head = seen.title.trimmingCharacters(in: .whitespaces)
+        if !head.isEmpty, body.lowercased().hasPrefix(head.lowercased()) { body = String(body.dropFirst(head.count)).trimmingCharacters(in: .whitespaces) }
+        let title = QuestCards.current(in: body) ?? QuestCards.current(in: seen.text) ?? QuestCards.titleSnap.fix(seen.title) ?? QuestCards.title(prefix: seen.title) ?? QuestCards.title(in: seen.title) ?? QuestCards.title(in: seen.text) ?? seen.title
+        var same = QuestCards.forJob(QuestCards.cards.filter { $0.title == title })
+        // 同名好几个版本、各要不同的东西（Donating to Henesys 有 17 个）：看到了进度就只留对得上的那几个，别把 17 样全算成要交的
+        if same.count > 1, !seen.progress.isEmpty {
+            let names = Array(seen.progress.keys)
+            let hit = same.filter { c in c.steps.contains { st in st.what.map { w in names.contains { Fuzzy.similar($0, w, tolerance: 0.2) } } ?? false } }
+            if !hit.isEmpty { same = hit }
+        }
+        var st = QuestState(title: title, cardId: same.first?.id, accepted: seen.accepted.map { $0 ? .yes : .no } ?? (seen.progress.isEmpty ? .unknown : .yes), steps: [])
+        st.minLevel = same.compactMap { $0.level?.min }.min()
+        st.repeatable = same.contains { $0.repeat == true }
+        st.reward = same.first?.reward
+        st.talkOnly = !same.isEmpty && same.allSatisfy { $0.id.hasPrefix("osms.") && $0.steps.isEmpty }
+        // 任务线后面几张（顺着 next 走，最多 3 张）要打、要带的
+        var cur = same.first, seenTitles: Set<String> = [title]
+        while let c = cur, let nx = c.next, !seenTitles.contains(nx), st.later.count < 3, let n = QuestCards.cards.first(where: { $0.title == nx }) {
+            seenTitles.insert(nx)
+            let needs = n.steps.compactMap { s in s.what.map { Need(what: $0, n: s.n, kill: s.do == "kill") } }
+            if !needs.isEmpty { st.later.append(Later(title: nx, needs: needs)) }
+            cur = n
+        }
+        _ = seenTitles
+        if let r = same.compactMap(\.rotation).first {
+            let when = ["weekly": "每周", "daily": "每天"][r.cadence ?? ""] ?? "定期"
+            st.rotation = "\(when)轮换" + (r.pool_size.map { n in "（\(n) 个里抽 \(r.select_count ?? 1) 个）" } ?? "")
+        }
+
+        // 步骤：卡上的（同名几个版本的取并集，要几个对不上的写不知道）
+        for s in same.flatMap(\.steps) {
+            guard let w = s.what, let kind = QuestStep.Kind(cardDo: s.do) else { continue }
+            if let i = st.steps.firstIndex(where: { $0.what == w && $0.kind == kind }) {
+                if st.steps[i].need != s.n { st.steps[i].need = nil }
+                continue
+            }
+            let maps = s.where ?? s.huntAt?.values.first ?? QuestCards.spots[w] ?? []
+            var step = QuestStep(kind: kind, what: w, need: s.n, from: s.from ?? QuestTips.fromAll[w].map { [$0] } ?? [], maps: maps, src: .card)
+            step.given = s.got
+            st.steps.append(step)
+        }
+        // 卡上没有步骤：自己写的经验里要的东西
+        if st.steps.isEmpty, let note = QuestTips.match(title + " " + seen.text, []), note.card == nil {
+            for w in note.need { st.steps.append(QuestStep(kind: QuestTips.mob(w) == w ? .kill : .collect, what: w, need: nil, from: QuestTips.fromAll[w].map { [$0] } ?? [], src: .note)) }
+        }
+
+        // 看到的进度：名字对回步骤上的写法；卡上有步骤时对不上的丢掉，没步骤时照记
+        let needs = st.steps.map { QuestCore.Need(name: $0.what, kill: $0.kind == .kill, n: $0.need) }
+        for name in seen.progress.keys.sorted() {
+            guard let p = seen.progress[name], p.count == 2 else { continue }
+            if let c = QuestCore.canonical(name, needs: needs.isEmpty ? nil : needs) {
+                if let i = st.steps.firstIndex(where: { $0.what == c }) {
+                    // 卡上的写法本身读到了：以它为准，不让认花的那份盖掉
+                    if st.steps[i].have != nil, c != name { continue }
+                    st.steps[i].have = p[0]; st.steps[i].need = p[1]
+                } else {
+                    let w = MobIndex.fix(c) ?? ItemNames.fix(c) ?? c
+                    st.steps.append(QuestStep(kind: MobIndex.isMob(w) ? .kill : .collect, what: w, need: p[1], have: p[0], from: QuestTips.fromAll[w].map { [$0] } ?? [], src: .seen))
+                }
+            } else { st.dropped.append(name) }
+        }
+
+        // 接任务时给的、上一个任务给的：接了就在背包里（没看到进度时当作有了）
+        if st.accepted == .yes { for i in st.steps.indices where st.steps[i].given != nil && st.steps[i].have == nil { st.steps[i].have = st.steps[i].need } }
+        // 收集的东西资料里没写谁掉：多半是这个任务要打的怪掉的（任务正文常写“被 X 偷走了”），标推测
+        let killMobs = st.steps.filter { $0.kind == .kill }.map(\.what)
+        for i in st.steps.indices where st.steps[i].kind == .collect && st.steps[i].from.isEmpty && st.steps[i].given == nil && !killMobs.isEmpty {
+            st.steps[i].from = killMobs; st.steps[i].fromGuess = true
+        }
+
+        // 找谁接：卡上的；交给谁：自己看到的 → 经验 / 卡 → 正文 → 任务线推（QuestFacts，规则不变）
+        if let s = same.first?.start, let n = s.npc { st.giver = NpcFact(npc: n, place: s.place, src: .card) }
+        if let n = TurnInBook.shared.start[title]?.max(by: { $0.value < $1.value })?.key { st.giver = NpcFact(npc: n, place: st.giver?.npc == n ? st.giver?.place : nil, src: .seen) }
+        st.turnIn = QuestFacts.turnIn(text: title + " " + seen.text, items: st.steps.map(\.what), names: names)
+        return st
+    }
+}
+
+extension QuestStep.Kind {
+    init?(cardDo d: String) {
+        switch d { case "kill": self = .kill; case "collect": self = .collect; default: return nil }
+    }
+}

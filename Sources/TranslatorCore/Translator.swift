@@ -224,6 +224,13 @@ public struct Glossary: Sendable {
             out = re.stringByReplacingMatches(in: out, range: range, withTemplate: ph)
             map.append((ph, zh))
         }
+        // 词表里没有的物品、怪、NPC、地图整名（OSMS 全量名单）：换成我们的中文名，没有就保留英文，不交给系统乱翻
+        if !quest {
+            for (r, name) in ProperNames.find(in: out).reversed() where map.count < letters.count {
+                let ph = "ZQX" + String(letters[map.count])
+                out.replaceSubrange(r, with: ph); map.append((ph, ProperNames.zh(name) ?? name))
+            }
+        }
         return (out, map)
     }
 

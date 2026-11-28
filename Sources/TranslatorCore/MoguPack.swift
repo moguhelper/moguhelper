@@ -107,13 +107,15 @@ public struct MoguPack: Codable, Sendable, Equatable {
                 if o.maps[k]!.h == nil { o.maps[k]!.h = m.h }
                 if o.maps[k]!.w == nil { o.maps[k]!.w = m.w; o.maps[k]!.mh = m.mh }
                 if o.maps[k]!.town == nil { o.maps[k]!.town = m.town }
-                // 自己走过的门没记下整张图里的位置：用资料里的补上（大图上下也能指）
-                for i in o.maps[k]!.exits.indices where o.maps[k]!.exits[i].ax == nil {
+                if o.maps[k]!.isTown == nil { o.maps[k]!.isTown = m.isTown; o.maps[k]!.cap = m.cap; o.maps[k]!.rate = m.rate }
+                // 门在整张图里的位置以资料为准（资料是客户端数据，准；自己记的是按滚动推的，2026-11-27 Perion 高度推错过）
+                for i in o.maps[k]!.exits.indices {
                     if let e = m.exits.first(where: { $0.to == o.maps[k]!.exits[i].to }), e.ax != nil { o.maps[k]!.exits[i].ax = e.ax; o.maps[k]!.exits[i].ay = e.ay }
                 }
                 for e in m.exits where !o.maps[k]!.exits.contains(where: { $0.to == e.to }) { o.maps[k]!.exits.append(e) }
             }
-            for (k, d) in p.npcs ?? [:] { var n = o.npcs ?? [:]; n[k, default: [:]].merge(d) { a, _ in a }; o.npcs = n }
+            // NPC 位置也以资料为准（资料里有整图位置的）；资料没有的 NPC 用自己见过的
+            for (k, d) in p.npcs ?? [:] { var n = o.npcs ?? [:]; n[k, default: [:]].merge(d) { a, b in b.count == 3 ? b : a }; o.npcs = n }
             for (k, d) in p.drops { o.drops[k, default: [:]].merge(d) { max($0, $1) } }
             for (k, d) in p.spawns ?? [:] { var n = o.spawns ?? [:]; n[k, default: [:]].merge(d) { a, _ in a }; o.spawns = n }
             // 怪：等级用自己的，次数取多的那份
@@ -130,8 +132,10 @@ public struct MoguPack: Codable, Sendable, Equatable {
         return r.isEmpty ? nil : r.sorted()[r.count / 2]
     }
     /// 这种怪在这张图刷得最密的地方（整图位置）：周围 25 点内刷新点最多的那个
-    public func spawnSpot(_ mob: String, in k: String) -> (x: Double, y: Double)? {
+    public func spawnSpot(_ mob: String, in k: String, near me: (x: Double, y: Double)? = nil) -> (x: Double, y: Double)? {
         guard let pts = spawns?[k]?[mob], !pts.isEmpty else { return nil }
+        // 已经在这张图、知道自己在哪：去离自己最近的刷新点（用户定：按远近，2026-11-27 斧头树桩就在头上却指去左下最密的那块）
+        if let me, let p = pts.min(by: { hypot($0[0] - me.x, $0[1] - me.y) < hypot($1[0] - me.x, $1[1] - me.y) }) { return (p[0], p[1]) }
         let best = pts.max { a, b in
             pts.filter { hypot($0[0] - a[0], $0[1] - a[1]) < 25 }.count < pts.filter { hypot($0[0] - b[0], $0[1] - b[1]) < 25 }.count
         }!

@@ -64,7 +64,7 @@ struct RecentLoot: Codable {
 final class ExpMonitor: ObservableObject {
     let model = ExpModel()
     private var tracker = ExpTracker()
-    /// 统计专用的识别子进程：不和鼠标指向、物品说明抢（抢不到那一次就白读了）
+    /// 统计专用的识别子进程：不和物品说明框、任务窗口抢（抢不到那一次就白读了）
     let client = OCRClient(idleStop: 90, wait: 1.5)
     /// 背包金币框在窗口里的位置（点）。知道了就只认那一小条，又快又省
     private var bagBox: CGRect?
@@ -600,7 +600,7 @@ final class ExpMonitor: ObservableObject {
         }
         // 职业：状态栏左边两行里上面那行（下面是角色名）；连着两次一样才换
         if let j = lines.filter({ $0.minX < 0.3 && ($0.minY + $0.maxY) / 2 < 0.64 }).compactMap({ JobName.match($0.text) }).first {
-            if j == jobSeen { model.job = j }
+            if j == jobSeen { model.job = j; JobName.current = j }
             jobSeen = j
         }
         let cands = ExpReading.candidates(text)
@@ -1219,7 +1219,7 @@ struct LootStrip: View {
                             }
                         }
                         ForEach(d, id: \.key) { k, n in
-                            ItemTile(n: n, fresh: fresh[.item(k)], help: "\(ItemNames.zh(k) ?? k)（\(k)）×\(n)") { ItemIconView(name: k, fallback: ItemNames.zh(k) ?? k) }
+                            ItemTile(n: n, fresh: fresh[.item(k)], help: "\(ItemNames.zh(k) ?? k)（\(k)）×\(n)" + (ItemNames.facts(k).map { "\n" + $0 + ItemNames.usable(k) } ?? "")) { ItemIconView(name: k, fallback: ItemNames.zh(k) ?? k) }
                         }
     }
     var body: some View {

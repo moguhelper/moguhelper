@@ -19,15 +19,9 @@ public enum ItemDB {
         if known.contains(name) { return name }
         var t = name
         while t.hasSuffix(".") || t.hasSuffix("…") { t.removeLast() }
-        let hit: [String]
-        if t != name {
-            guard t.count >= 6 else { return nil }
-            hit = known.filter { $0.lowercased().hasPrefix(t.lowercased()) }
-        } else {
-            let k = Array(key(name)), d = k.filter(\.isNumber)
-            guard k.count >= 7 else { return nil }
-            hit = known.filter { let o = Array(key($0)); return abs(o.count - k.count) <= 1 && o.filter(\.isNumber) == d && Fuzzy.distance(k, o, limit: 1) <= 1 }
-        }
+        guard t != name else { return NameSnap(known, rule: NameSnap.Rule([(7, 1)], sameDigits: true)).fix(name) }
+        guard t.count >= 6 else { return nil }
+        let hit = known.filter { $0.lowercased().hasPrefix(t.lowercased()) }
         return hit.count == 1 ? hit[0] : nil
     }
     /// 没有物品表（公开版）：两个名字是不是同一样东西、其中一个认错了（Blue Ove / Blue Dye）。返回拼对的那个；看不出来返回 nil

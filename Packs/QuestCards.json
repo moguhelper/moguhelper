@@ -1,5 +1,5 @@
 {
- "_说明": "任务卡（知识包）。任务的事实来自 OSMS Data Explorer（客户端数据整理，CC BY 4.0，作者 @ohmi）：谁发、在哪、前置、任务线、要打几只、要带几个。“交给谁”OSMS 没有，取自 maplestory-classic.com 的任务页（数据源同为 OSMS）。不含任务正文和掉落（掉落由玩家自己记）。游戏内容 © Nexon。",
+ "_说明": "任务卡（知识包）。任务的事实来自 OSMS Data Explorer（客户端数据整理，CC BY 4.0，作者 @ohmi）：谁发、在哪、前置、任务线、要打几只、要带几个。“交给谁”OSMS 没有单独字段：从 OSMS 任务说明里读 NPC 名字，读不出的取自 maplestory-classic.com 的任务页。不含任务正文和掉落（掉落由玩家自己记）。游戏内容 © Nexon。",
  "license": "数据部分 CC BY 4.0：Data from OSMS Data Explorer (https://osmsdataexplorer.com)，有改动（只取事实、重新组织）",
  "cards": [
   {
@@ -16,6 +16,10 @@
    },
    "next": "Bringing a Mirror to Heena",
    "steps": [],
+   "end": {
+    "npc": "Sera",
+    "place": "Mushroom Town - West Entrance"
+   },
    "src": [
     "osmsdataexplorer.com quest 1000"
    ],
@@ -37,9 +41,17 @@
     {
      "do": "collect",
      "what": "Sera's Mirror",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 2
+   },
+   "end": {
+    "npc": "Heena",
+    "place": "Mushroom Town - West Entrance"
+   },
    "src": [
     "osmsdataexplorer.com quest 1001"
    ],
@@ -87,6 +99,10 @@
    },
    "next": "Returning to Nina",
    "steps": [],
+   "end": {
+    "npc": "Sen",
+    "place": "Mushroom Town Townstreet"
+   },
    "src": [
     "osmsdataexplorer.com quest 1003"
    ],
@@ -105,6 +121,9 @@
     "What Sen wants to eat"
    ],
    "steps": [],
+   "reward": {
+    "exp": 3
+   },
    "src": [
     "osmsdataexplorer.com quest 1004"
    ],
@@ -136,6 +155,15 @@
      "n": 3
     }
    ],
+   "reward": {
+    "exp": 10,
+    "items": [
+     {
+      "n": "Egg",
+      "c": 3
+     }
+    ]
+   },
    "end": {
     "npc": "Todd",
     "place": "East Entrance to Mushroom Town"
@@ -169,6 +197,15 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 30,
+    "items": [
+     {
+      "n": "Egg",
+      "c": 5
+     }
+    ]
+   },
    "end": {
     "npc": "Sam",
     "place": "Henesys Weapon Store"
@@ -196,16 +233,16 @@
     {
      "do": "collect",
      "what": "Maria's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "end": {
-    "npc": "Maria",
-    "place": "A Split Road"
+    "npc": "Lucas",
+    "place": "Amherst"
    },
    "src": [
-    "osmsdataexplorer.com quest 1007",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 1007"
    ],
    "checked": false
   },
@@ -225,9 +262,30 @@
     {
      "do": "collect",
      "what": "Lucas's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 120,
+    "random": [
+     {
+      "items": [
+       "Brown Skullcap",
+       "Green Skullcap",
+       "Red Headband",
+       "Black Headband",
+       "Green Headband",
+       "Yellow Headband",
+       "Blue Headband"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Maria",
+    "place": "A Split Road"
+   },
    "src": [
     "osmsdataexplorer.com quest 1008"
    ],
@@ -281,13 +339,21 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 80,
+    "items": [
+     {
+      "n": "Egg",
+      "c": 10
+     }
+    ]
+   },
    "end": {
     "npc": "Mai",
     "place": "A Split Road"
    },
    "src": [
-    "osmsdataexplorer.com quest 1009",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 1009"
    ],
    "checked": false
   },
@@ -315,6 +381,16 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 120,
+    "meso": 150,
+    "items": [
+     {
+      "n": "Egg",
+      "c": 10
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 1010"
    ],
@@ -343,6 +419,17 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 120,
+    "random": [
+     {
+      "items": [
+       "Fruit Knife",
+       "Razor"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Biggs",
     "place": "Southperry"
@@ -376,6 +463,16 @@
      "n": 2
     }
    ],
+   "reward": {
+    "exp": 100,
+    "meso": 150,
+    "items": [
+     {
+      "n": "The Green Relaxer",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Pio",
     "place": "Amherst"
@@ -400,6 +497,13 @@
    },
    "next": "Rain's Maple Quiz 2",
    "steps": [],
+   "reward": {
+    "exp": 40
+   },
+   "end": {
+    "npc": "Rain",
+    "place": "Amherst"
+   },
    "src": [
     "osmsdataexplorer.com quest 1013"
    ],
@@ -422,6 +526,13 @@
    ],
    "next": "Rain's Maple Quiz 3",
    "steps": [],
+   "reward": {
+    "exp": 50
+   },
+   "end": {
+    "npc": "Rain",
+    "place": "Amherst"
+   },
    "src": [
     "osmsdataexplorer.com quest 1014"
    ],
@@ -444,6 +555,13 @@
    ],
    "next": "Rain's Maple Quiz 4",
    "steps": [],
+   "reward": {
+    "exp": 60
+   },
+   "end": {
+    "npc": "Rain",
+    "place": "Amherst"
+   },
    "src": [
     "osmsdataexplorer.com quest 1015"
    ],
@@ -466,6 +584,13 @@
    ],
    "next": "Rain's Maple Quiz 5",
    "steps": [],
+   "reward": {
+    "exp": 70
+   },
+   "end": {
+    "npc": "Rain",
+    "place": "Amherst"
+   },
    "src": [
     "osmsdataexplorer.com quest 1016"
    ],
@@ -488,6 +613,13 @@
    ],
    "next": "Rain's Maple Quiz 6",
    "steps": [],
+   "reward": {
+    "exp": 80
+   },
+   "end": {
+    "npc": "Rain",
+    "place": "Amherst"
+   },
    "src": [
     "osmsdataexplorer.com quest 1017"
    ],
@@ -510,6 +642,13 @@
    ],
    "next": "Rain's Maple Quiz 7",
    "steps": [],
+   "reward": {
+    "exp": 90
+   },
+   "end": {
+    "npc": "Rain",
+    "place": "Amherst"
+   },
    "src": [
     "osmsdataexplorer.com quest 1018"
    ],
@@ -531,6 +670,19 @@
     "Rain's Maple Quiz 6"
    ],
    "steps": [],
+   "reward": {
+    "exp": 100,
+    "items": [
+     {
+      "n": "Orange",
+      "c": 10
+     }
+    ]
+   },
+   "end": {
+    "npc": "Rain",
+    "place": "Amherst"
+   },
    "src": [
     "osmsdataexplorer.com quest 1019"
    ],
@@ -586,13 +738,26 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 124,
+    "meso": 277,
+    "items": [
+     {
+      "n": "Red Potion",
+      "c": 8
+     },
+     {
+      "n": "Blue Potion",
+      "c": 8
+     }
+    ]
+   },
    "end": {
     "npc": "Olaf",
     "place": "Lith Harbor"
    },
    "src": [
-    "osmsdataexplorer.com quest 10000",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10000"
    ],
    "checked": false
   },
@@ -608,6 +773,20 @@
     "place": "Lith Harbor"
    },
    "steps": [],
+   "reward": {
+    "exp": 188,
+    "meso": 245,
+    "items": [
+     {
+      "n": "Red Potion",
+      "c": 8
+     },
+     {
+      "n": "Blue Potion",
+      "c": 8
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10001"
    ],
@@ -656,13 +835,36 @@
      "n": 15
     }
    ],
+   "reward": {
+    "exp": 1610,
+    "meso": 658,
+    "random": [
+     {
+      "items": [
+       "One-Handed Sword Attack Scroll: Intermediate",
+       "One-Handed Axe Attack Scroll: Intermediate",
+       "Polearm Attack Scroll: Intermediate",
+       "Bow Attack Scroll: Intermediate",
+       "Crossbow Attack Scroll: Intermediate",
+       "Claw Attack Scroll: Intermediate",
+       "One-Handed Blunt Weapon Attack Scroll: Intermediate",
+       "Dagger Attack Scroll: Intermediate",
+       "Wand Magic Attack Scroll: Intermediate",
+       "Staff Magic Attack Scroll: Intermediate",
+       "Two-handed Sword Attack Scroll: Intermediate",
+       "Two-handed Axe Attack Scroll: Intermediate",
+       "Two-handed Blunt Weapon Attack Scroll: Intermediate",
+       "Spear Attack Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Jane",
     "place": "Lith Harbor"
    },
    "src": [
-    "osmsdataexplorer.com quest 10002",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10002"
    ],
    "checked": false
   },
@@ -718,6 +920,16 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 9940,
+    "meso": 1389,
+    "items": [
+     {
+      "n": "Elixir",
+      "c": 10
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10003"
    ],
@@ -779,6 +991,20 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 9940,
+    "meso": 1389,
+    "items": [
+     {
+      "n": "Power Elixir",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Jane",
+    "place": "Lith Harbor"
+   },
    "src": [
     "osmsdataexplorer.com quest 10004"
    ],
@@ -836,6 +1062,20 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 9940,
+    "meso": 1389,
+    "random": [
+     {
+      "items": [
+       "Gloves Attack Scroll: Intermediate",
+       "Gloves Attack Scroll: Greater",
+       "Gloves Magic Attack Scroll: Intermediate",
+       "Gloves Magic Attack Scroll: Greater"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10005"
    ],
@@ -860,6 +1100,16 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 25900,
+    "meso": 2032,
+    "items": [
+     {
+      "n": "Screw",
+      "c": 30
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10006"
    ],
@@ -887,6 +1137,36 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 25900,
+    "meso": 2032,
+    "items": [
+     {
+      "n": "Work Gloves",
+      "c": 1
+     },
+     {
+      "n": "Dark Clench",
+      "c": 1
+     },
+     {
+      "n": "Dark Manute",
+      "c": 1
+     },
+     {
+      "n": "Dark Garner",
+      "c": 1
+     },
+     {
+      "n": "Steel Pow",
+      "c": 1
+     }
+    ]
+   },
+   "end": {
+    "npc": "John",
+    "place": "Lith Harbor"
+   },
    "src": [
     "osmsdataexplorer.com quest 10007"
    ],
@@ -914,6 +1194,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 25900,
+    "meso": 2032,
+    "items": [
+     {
+      "n": "Pink-Flowered Earrings",
+      "c": 1
+     }
+    ]
+   },
+   "end": {
+    "npc": "John",
+    "place": "Lith Harbor"
+   },
    "src": [
     "osmsdataexplorer.com quest 10008"
    ],
@@ -956,6 +1250,16 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 124,
+    "meso": 277,
+    "items": [
+     {
+      "n": "Return Scroll - Nearest Town",
+      "c": 3
+     }
+    ]
+   },
    "end": {
     "npc": "Olaf",
     "place": "Lith Harbor"
@@ -996,13 +1300,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 124,
+    "meso": 277,
+    "items": [
+     {
+      "n": "Fried Chicken",
+      "c": 15
+     }
+    ]
+   },
    "end": {
     "npc": "Teo",
     "place": "Lith Harbor"
    },
    "src": [
-    "osmsdataexplorer.com quest 10010",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10010"
    ],
    "checked": false
   },
@@ -1038,13 +1351,26 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 124,
+    "meso": 277,
+    "items": [
+     {
+      "n": "Sniper Potion",
+      "c": 1
+     },
+     {
+      "n": "Lemon",
+      "c": 10
+     }
+    ]
+   },
    "end": {
     "npc": "Teo",
     "place": "Lith Harbor"
    },
    "src": [
-    "osmsdataexplorer.com quest 10011",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10011"
    ],
    "checked": false
   },
@@ -1071,6 +1397,16 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Mrs. Ming Ming",
     "place": "Henesys"
@@ -1098,6 +1434,14 @@
    ],
    "next": "Estelle's Request",
    "steps": [],
+   "reward": {
+    "exp": 669,
+    "meso": 497
+   },
+   "end": {
+    "npc": "Estelle",
+    "place": "The Field South of Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10101"
    ],
@@ -1126,13 +1470,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Red Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
     "npc": "Estelle",
     "place": "The Field South of Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 10102",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10102"
    ],
    "checked": false
   },
@@ -1165,16 +1518,30 @@
     {
      "do": "collect",
      "what": "Estelle's Special Sauce",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Ribboned Pig Headband",
+      "c": 1
+     },
+     {
+      "n": "Lemon",
+      "c": 20
+     }
+    ]
+   },
    "end": {
-    "npc": "Estelle",
-    "place": "The Field South of Ellinia"
+    "npc": "Mrs. Ming Ming",
+    "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 10103",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10103"
    ],
    "checked": false
   },
@@ -1201,13 +1568,25 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 813,
+    "meso": 497,
+    "random": [
+     {
+      "items": [
+       "Hat Accuracy Scroll: Lesser",
+       "Hat Accuracy Scroll: Intermediate",
+       "Hat Accuracy Scroll: Greater"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Pia",
     "place": "Henesys Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 10104",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10104"
    ],
    "checked": false
   },
@@ -1226,16 +1605,28 @@
     {
      "do": "collect",
      "what": "Sparkling Glass Marble",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 2750,
+    "meso": 775,
+    "random": [
+     {
+      "items": [
+       "Cake",
+       "Pig Illustrated"
+      ]
+     }
+    ]
+   },
    "end": {
-    "npc": "Camila",
-    "place": "Henesys"
+    "npc": "Utah",
+    "place": "Utah's Pig Farm"
    },
    "src": [
-    "osmsdataexplorer.com quest 10105",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10105"
    ],
    "checked": false
   },
@@ -1253,6 +1644,20 @@
    },
    "next": "Finding Sophia",
    "steps": [],
+   "reward": {
+    "exp": 1309,
+    "meso": 480,
+    "items": [
+     {
+      "n": "Meat",
+      "c": 5
+     }
+    ]
+   },
+   "end": {
+    "npc": "Teo",
+    "place": "Lith Harbor"
+   },
    "src": [
     "osmsdataexplorer.com quest 10106"
    ],
@@ -1275,6 +1680,20 @@
    ],
    "next": "Making a Sparkling Rock",
    "steps": [],
+   "reward": {
+    "exp": 1870,
+    "meso": 687,
+    "items": [
+     {
+      "n": "Meat",
+      "c": 5
+     }
+    ]
+   },
+   "end": {
+    "npc": "Sophia",
+    "place": "Perion Department Store"
+   },
    "src": [
     "osmsdataexplorer.com quest 10107"
    ],
@@ -1297,6 +1716,14 @@
    ],
    "next": "Arcon's Blood?",
    "steps": [],
+   "reward": {
+    "exp": 1870,
+    "meso": 687
+   },
+   "end": {
+    "npc": "Manji",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 10108"
    ],
@@ -1335,13 +1762,22 @@
      "n": 40
     }
    ],
+   "reward": {
+    "exp": 1870,
+    "meso": 687,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Manji",
     "place": "Perion"
    },
    "src": [
-    "osmsdataexplorer.com quest 10109",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10109"
    ],
    "checked": false
   },
@@ -1370,7 +1806,8 @@
     {
      "do": "collect",
      "what": "Arcon's Blood",
-     "n": 1
+     "n": 1,
+     "got": "start"
     },
     {
      "do": "collect",
@@ -1383,13 +1820,22 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 1870,
+    "meso": 687,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
-    "npc": "Manji",
-    "place": "Perion"
+    "npc": "Sophia",
+    "place": "Perion Department Store"
    },
    "src": [
-    "osmsdataexplorer.com quest 10110",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10110"
    ],
    "checked": false
   },
@@ -1413,16 +1859,26 @@
     {
      "do": "collect",
      "what": "Sparkling Rock",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 1870,
+    "meso": 687,
+    "items": [
+     {
+      "n": "Meat",
+      "c": 5
+     }
+    ]
+   },
    "end": {
-    "npc": "Sophia",
-    "place": "Perion Department Store"
+    "npc": "Teo",
+    "place": "Lith Harbor"
    },
    "src": [
-    "osmsdataexplorer.com quest 10111",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10111"
    ],
    "checked": false
   },
@@ -1445,16 +1901,26 @@
     {
      "do": "collect",
      "what": "Weird Medicine",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 1870,
+    "meso": 687,
+    "items": [
+     {
+      "n": "Brown Bamboo Hat",
+      "c": 1
+     }
+    ]
+   },
    "end": {
-    "npc": "Teo",
-    "place": "Lith Harbor"
+    "npc": "Maya",
+    "place": "Henesys Townstreet"
    },
    "src": [
-    "osmsdataexplorer.com quest 10112",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10112"
    ],
    "checked": false
   },
@@ -1506,6 +1972,24 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 1380,
+    "meso": 614,
+    "random": [
+     {
+      "items": [
+       "Diamond",
+       "Garnet",
+       "Amethyst",
+       "Aquamarine",
+       "Emerald",
+       "Opal",
+       "Sapphire",
+       "Topaz"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Luke",
     "place": "Henesys Dungeon Entrance"
@@ -1557,6 +2041,17 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 10800,
+    "meso": 1447,
+    "random": [
+     {
+      "items": [
+       "Bronze Crusader Helm"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10114"
    ],
@@ -1599,6 +2094,16 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 4780,
+    "meso": 965,
+    "items": [
+     {
+      "n": "Orange Potion",
+      "c": 30
+     }
+    ]
+   },
    "end": {
     "npc": "Maya",
     "place": "Henesys Townstreet"
@@ -1646,6 +2151,16 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 4780,
+    "meso": 965,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
    "end": {
     "npc": "Maya",
     "place": "Henesys Townstreet"
@@ -1693,6 +2208,16 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "items": [
+     {
+      "n": "White Potion",
+      "c": 25
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10117"
    ],
@@ -1730,6 +2255,16 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "items": [
+     {
+      "n": "Green Napoleon",
+      "c": 1
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10118"
    ],
@@ -1768,6 +2303,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 9060,
+    "meso": 1330,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 25
+     }
+    ]
+   },
+   "end": {
+    "npc": "Pia",
+    "place": "Henesys Park"
+   },
    "src": [
     "osmsdataexplorer.com quest 10119"
    ],
@@ -1790,6 +2339,14 @@
    ],
    "next": "What Pia Borrowed",
    "steps": [],
+   "reward": {
+    "exp": 6342,
+    "meso": 931
+   },
+   "end": {
+    "npc": "Rina",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 10120"
    ],
@@ -1828,6 +2385,20 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 9060,
+    "meso": 1330,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 25
+     }
+    ]
+   },
+   "end": {
+    "npc": "Rina",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 10121"
    ],
@@ -1852,9 +2423,28 @@
     {
      "do": "collect",
      "what": "Red Cape",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 9060,
+    "meso": 1330,
+    "random": [
+     {
+      "items": [
+       "Cape STR Scroll: Greater",
+       "Cape DEX Scroll: Greater",
+       "Cape INT Scroll: Greater",
+       "Cape LUK Scroll: Greater"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Pia",
+    "place": "Henesys Park"
+   },
    "src": [
     "osmsdataexplorer.com quest 10122"
    ],
@@ -1904,6 +2494,20 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351,
+    "items": [
+     {
+      "n": "Red Potion",
+      "c": 10
+     },
+     {
+      "n": "Return Scroll to Henesys",
+      "c": 2
+     }
+    ]
+   },
    "end": {
     "npc": "Bruce",
     "place": "Henesys"
@@ -1935,16 +2539,26 @@
     {
      "do": "collect",
      "what": "Ayan's Toy Sword",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 252,
+    "meso": 380,
+    "items": [
+     {
+      "n": "Meat",
+      "c": 5
+     }
+    ]
+   },
    "end": {
-    "npc": "Bruce",
-    "place": "Henesys"
+    "npc": "Ayan",
+    "place": "Perion"
    },
    "src": [
-    "osmsdataexplorer.com quest 10124",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10124"
    ],
    "checked": false
   },
@@ -1967,16 +2581,26 @@
     {
      "do": "collect",
      "what": "Ayan's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 252,
+    "meso": 380,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
    "end": {
-    "npc": "Ayan",
-    "place": "Perion"
+    "npc": "Bruce",
+    "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 10125",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10125"
    ],
    "checked": false
   },
@@ -1996,16 +2620,20 @@
     {
      "do": "collect",
      "what": "The Snail Legend",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 1414,
+    "meso": 460
+   },
    "end": {
-    "npc": "Pia",
-    "place": "Henesys Park"
+    "npc": "Jay",
+    "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 10126",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10126"
    ],
    "checked": false
   },
@@ -2026,6 +2654,14 @@
    ],
    "next": "Snail Hunt",
    "steps": [],
+   "reward": {
+    "exp": 2021,
+    "meso": 658
+   },
+   "end": {
+    "npc": "Wing the Fairy",
+    "place": "Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10127"
    ],
@@ -2064,13 +2700,22 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 2021,
+    "meso": 658,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Wing the Fairy",
     "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 10128",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10128"
    ],
    "checked": false
   },
@@ -2091,6 +2736,14 @@
    ],
    "next": "A rainbow snail shell that makes wishes come true!?",
    "steps": [],
+   "reward": {
+    "exp": 2021,
+    "meso": 658
+   },
+   "end": {
+    "npc": "Pia",
+    "place": "Henesys Park"
+   },
    "src": [
     "osmsdataexplorer.com quest 10129"
    ],
@@ -2147,13 +2800,24 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 4430,
+    "meso": 921,
+    "random": [
+     {
+      "items": [
+       "Piece of Ice",
+       "Fairy Wing"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Arwen the Fairy",
     "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 10200",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10200"
    ],
    "checked": false
   },
@@ -2189,6 +2853,22 @@
      "n": 50
     }
    ],
+   "reward": {
+    "exp": 7020,
+    "meso": 1140,
+    "random": [
+     {
+      "items": [
+       "Bronze Ore",
+       "Iron Ore",
+       "Mithril Ore",
+       "Adamantium Ore",
+       "Silver Ore",
+       "Orihalcon Ore"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10201"
    ],
@@ -2226,6 +2906,23 @@
      "n": 70
     }
    ],
+   "reward": {
+    "exp": 7020,
+    "meso": 1140,
+    "random": [
+     {
+      "items": [
+       "Garnet Ore",
+       "Amethyst Ore",
+       "Aquamarine Ore",
+       "Emerald Ore",
+       "Opal Ore",
+       "Sapphire Ore",
+       "Topaz Ore"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10202"
    ],
@@ -2263,6 +2960,18 @@
      "n": 100
     }
    ],
+   "reward": {
+    "exp": 7020,
+    "meso": 1140,
+    "random": [
+     {
+      "items": [
+       "Gold Ore",
+       "Diamond Ore"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10203"
    ],
@@ -2300,6 +3009,18 @@
      "n": 150
     }
    ],
+   "reward": {
+    "exp": 7020,
+    "meso": 1140,
+    "random": [
+     {
+      "items": [
+       "Gloves Attack Scroll: Intermediate",
+       "Gloves Magic Attack Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10204"
    ],
@@ -2337,6 +3058,52 @@
      "n": 200
     }
    ],
+   "reward": {
+    "exp": 7020,
+    "meso": 1140,
+    "random": [
+     {
+      "cls": [
+       "Beginner"
+      ],
+      "items": [
+       "Old Wisconsin"
+      ]
+     },
+     {
+      "cls": [
+       "Warrior"
+      ],
+      "items": [
+       "Steel Nordic Helm"
+      ]
+     },
+     {
+      "cls": [
+       "Magician"
+      ],
+      "items": [
+       "Dark Guiltian"
+      ]
+     },
+     {
+      "cls": [
+       "Bowman"
+      ],
+      "items": [
+       "Dark Distinction"
+      ]
+     },
+     {
+      "cls": [
+       "Thief"
+      ],
+      "items": [
+       "Dark Pilfer"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10205"
    ],
@@ -2389,6 +3156,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 8670,
+    "meso": 1301,
+    "items": [
+     {
+      "n": "Magic Potion",
+      "c": 5
+     },
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10206"
    ],
@@ -2440,6 +3221,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 8670,
+    "meso": 1301,
+    "items": [
+     {
+      "n": "Dexterity Potion",
+      "c": 5
+     },
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10207"
    ],
@@ -2492,6 +3287,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 8670,
+    "meso": 1301,
+    "items": [
+     {
+      "n": "Warrior Potion",
+      "c": 5
+     },
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10208"
    ],
@@ -2549,6 +3358,18 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 8670,
+    "meso": 1301,
+    "random": [
+     {
+      "items": [
+       "Shoes Speed Scroll: Intermediate",
+       "Shoes Speed Scroll: Greater"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10209"
    ],
@@ -2583,6 +3404,20 @@
      "n": 3
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 10
+     },
+     {
+      "n": "Return Scroll to Ellinia",
+      "c": 2
+     }
+    ]
+   },
    "end": {
     "npc": "Wing the Fairy",
     "place": "Ellinia"
@@ -2622,13 +3457,22 @@
      "n": 15
     }
    ],
+   "reward": {
+    "exp": 535,
+    "meso": 468,
+    "items": [
+     {
+      "n": "Bronze Ore",
+      "c": 5
+     }
+    ]
+   },
    "end": {
     "npc": "Shane",
     "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 10211",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10211"
    ],
    "checked": false
   },
@@ -2669,13 +3513,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 535,
+    "meso": 468,
+    "items": [
+     {
+      "n": "Iron Ore",
+      "c": 5
+     }
+    ]
+   },
    "end": {
     "npc": "Shane",
     "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 10212",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10212"
    ],
    "checked": false
   },
@@ -2699,13 +3552,26 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 4090,
+    "meso": 892,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 10
+     },
+     {
+      "n": "Orange Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
-    "npc": "Lyn the Librarian",
-    "place": "The Circulation Desk"
+    "npc": "Chief Stan",
+    "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 10213",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10213"
    ],
    "checked": false
   },
@@ -2729,16 +3595,26 @@
     {
      "do": "collect",
      "what": "Incomplete Ledger",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 4090,
+    "meso": 892,
+    "items": [
+     {
+      "n": "Elixir",
+      "c": 10
+     }
+    ]
+   },
    "end": {
-    "npc": "Chief Stan",
-    "place": "Henesys"
+    "npc": "Manji",
+    "place": "Perion"
    },
    "src": [
-    "osmsdataexplorer.com quest 10214",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10214"
    ],
    "checked": false
   },
@@ -2759,6 +3635,20 @@
    ],
    "next": "The Faded Ink",
    "steps": [],
+   "reward": {
+    "exp": 4090,
+    "meso": 892,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Chrishrama",
+    "place": "Sleepywood"
+   },
    "src": [
     "osmsdataexplorer.com quest 10215"
    ],
@@ -2783,16 +3673,26 @@
     {
      "do": "collect",
      "what": "Bound Ledger",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 4090,
+    "meso": 892,
+    "items": [
+     {
+      "n": "Mana Elixir",
+      "c": 10
+     }
+    ]
+   },
    "end": {
-    "npc": "Chrishrama",
-    "place": "Sleepywood"
+    "npc": "Hotel Receptionist",
+    "place": "Sleepywood Hotel"
    },
    "src": [
-    "osmsdataexplorer.com quest 10216",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10216"
    ],
    "checked": false
   },
@@ -2815,16 +3715,26 @@
     {
      "do": "collect",
      "what": "Stamped Ledger",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 4090,
+    "meso": 892,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
-    "npc": "Dark Lord",
-    "place": "Thieves' Hideout"
+    "npc": "Alex",
+    "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 10217",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10217"
    ],
    "checked": false
   },
@@ -2847,16 +3757,27 @@
     {
      "do": "collect",
      "what": "Amended Ledger",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 4090,
+    "meso": 892,
+    "random": [
+     {
+      "items": [
+       "Faded Maple Leaf Earrings"
+      ]
+     }
+    ]
+   },
    "end": {
-    "npc": "Grendel the Really Old",
-    "place": "Magic Library"
+    "npc": "Lyn the Librarian",
+    "place": "The Circulation Desk"
    },
    "src": [
-    "osmsdataexplorer.com quest 10218",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10218"
    ],
    "checked": false
   },
@@ -2874,6 +3795,20 @@
    },
    "next": "Talking to Stan",
    "steps": [],
+   "reward": {
+    "exp": 819,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Meat",
+      "c": 5
+     }
+    ]
+   },
+   "end": {
+    "npc": "Chief Stan",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 10300"
    ],
@@ -2927,13 +3862,22 @@
      "n": 15
     }
    ],
+   "reward": {
+    "exp": 1170,
+    "meso": 585,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
    "end": {
     "npc": "Chief Stan",
     "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 10301",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10301"
    ],
    "checked": false
   },
@@ -2956,16 +3900,28 @@
     {
      "do": "collect",
      "what": "Old Gold Watch",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 1170,
+    "meso": 585,
+    "random": [
+     {
+      "items": [
+       "Weighted Earrings",
+       "Yellow Square"
+      ]
+     }
+    ]
+   },
    "end": {
-    "npc": "Chief Stan",
-    "place": "Henesys"
+    "npc": "Alex",
+    "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 10302",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10302"
    ],
    "checked": false
   },
@@ -3013,6 +3969,20 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351,
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 15
+     },
+     {
+      "n": "Return Scroll to Kerning City",
+      "c": 2
+     }
+    ]
+   },
    "end": {
     "npc": "Nella",
     "place": "Kerning City"
@@ -3055,13 +4025,22 @@
      "n": 15
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351,
+    "items": [
+     {
+      "n": "Cake",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Nella",
     "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 10304",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10304"
    ],
    "checked": false
   },
@@ -3102,13 +4081,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351,
+    "items": [
+     {
+      "n": "Work Gloves",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Nella",
     "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 10305",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10305"
    ],
    "checked": false
   },
@@ -3159,6 +4147,16 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "White Potion",
+      "c": 30
+     }
+    ]
+   },
    "end": {
     "npc": "Nella",
     "place": "Kerning City"
@@ -3196,6 +4194,20 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Bronze Ingot",
+      "c": 1
+     },
+     {
+      "n": "Iron Ingot",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Nella",
     "place": "Kerning City"
@@ -3238,13 +4250,38 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Red Whitebottom Boots",
+      "c": 1
+     },
+     {
+      "n": "Mithril War Boots",
+      "c": 1
+     },
+     {
+      "n": "Silver Wind Shoes",
+      "c": 1
+     },
+     {
+      "n": "Brown Jack Boots",
+      "c": 1
+     },
+     {
+      "n": "Blue Lappy Boots",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Nella",
     "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 10308",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10308"
    ],
    "checked": false
   },
@@ -3278,13 +4315,22 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 2430,
+    "meso": 745,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Jane Doe",
     "place": "Niora Hospital"
    },
    "src": [
-    "osmsdataexplorer.com quest 10309",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10309"
    ],
    "checked": false
   },
@@ -3320,13 +4366,22 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 2430,
+    "meso": 745,
+    "items": [
+     {
+      "n": "Old Raggedy Cape",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Jane Doe",
     "place": "Niora Hospital"
    },
    "src": [
-    "osmsdataexplorer.com quest 10310",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10310"
    ],
    "checked": false
   },
@@ -3352,6 +4407,20 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 1870,
+    "meso": 687,
+    "random": [
+     {
+      "items": [
+       "Earring STR Scroll: Intermediate",
+       "Earring DEX Scroll: Intermediate",
+       "Earring INT Scroll: Intermediate",
+       "Earring LUK Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Lakelis",
     "place": "Kerning City"
@@ -3381,6 +4450,40 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 6720,
+    "meso": 1111,
+    "items": [
+     {
+      "n": "Return Scroll - Nearest Town",
+      "c": 5
+     },
+     {
+      "n": "Return Scroll to Lith Harbor",
+      "c": 3
+     },
+     {
+      "n": "Return Scroll to Ellinia",
+      "c": 3
+     },
+     {
+      "n": "Return Scroll to Perion",
+      "c": 3
+     },
+     {
+      "n": "Return Scroll to Henesys",
+      "c": 3
+     },
+     {
+      "n": "Return Scroll to Kerning City",
+      "c": 3
+     },
+     {
+      "n": "Return Scroll to Sleepywood",
+      "c": 3
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10312"
    ],
@@ -3408,6 +4511,20 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 6720,
+    "meso": 1111,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
+   "end": {
+    "npc": "Shumi",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10313"
    ],
@@ -3435,6 +4552,20 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 6720,
+    "meso": 10000,
+    "items": [
+     {
+      "n": "Mana Elixir",
+      "c": 30
+     }
+    ]
+   },
+   "end": {
+    "npc": "Shumi",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10314"
    ],
@@ -3454,6 +4585,20 @@
    },
    "next": "I'm Bored 2",
    "steps": [],
+   "reward": {
+    "exp": 252,
+    "meso": 380,
+    "items": [
+     {
+      "n": "Meat",
+      "c": 5
+     }
+    ]
+   },
+   "end": {
+    "npc": "Icarus",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10315"
    ],
@@ -3486,6 +4631,20 @@
      "n": 12
     }
    ],
+   "reward": {
+    "exp": 252,
+    "meso": 380,
+    "items": [
+     {
+      "n": "Red Potion",
+      "c": 10
+     },
+     {
+      "n": "Blue Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
     "npc": "Icarus",
     "place": "Kerning City"
@@ -3528,6 +4687,16 @@
      "n": 15
     }
    ],
+   "reward": {
+    "exp": 5530,
+    "meso": 994,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10317"
    ],
@@ -3560,6 +4729,16 @@
      "n": 50
     }
    ],
+   "reward": {
+    "exp": 5530,
+    "meso": 994,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10318"
    ],
@@ -3582,6 +4761,14 @@
    ],
    "next": "The Ingredients for the Flying Medicine",
    "steps": [],
+   "reward": {
+    "exp": 7560,
+    "meso": 1012
+   },
+   "end": {
+    "npc": "Wing the Fairy",
+    "place": "Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10319"
    ],
@@ -3614,6 +4801,16 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 10800,
+    "meso": 1447,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 25
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10320"
    ],
@@ -3638,9 +4835,27 @@
     {
      "do": "collect",
      "what": "Flying Medicine",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 10800,
+    "meso": 1447,
+    "random": [
+     {
+      "items": [
+       "Green Icarus Cape",
+       "Yellow Icarus Cape",
+       "Blue Icarus Cape"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Icarus",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10321"
    ],
@@ -3689,13 +4904,24 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 252,
+    "meso": 380,
+    "random": [
+     {
+      "items": [
+       "Wooden Buckler",
+       "Steel Shield"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Blackbull",
     "place": "Perion"
    },
    "src": [
-    "osmsdataexplorer.com quest 10400",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10400"
    ],
    "checked": false
   },
@@ -3735,6 +4961,58 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 11800,
+    "meso": 1506,
+    "pick": [
+     {
+      "cls": [
+       "Warrior"
+      ],
+      "items": [
+       "Spear Attack Scroll: Greater",
+       "Polearm Attack Scroll: Greater",
+       "One-Handed Sword Attack Scroll: Greater",
+       "One-Handed Axe Attack Scroll: Greater",
+       "One-Handed Blunt Weapon Attack Scroll: Greater",
+       "Two-handed Sword Attack Scroll: Greater",
+       "Two-handed Axe Attack Scroll: Greater",
+       "Two-handed Blunt Weapon Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Magician"
+      ],
+      "items": [
+       "Wand Magic Attack Scroll: Greater",
+       "Staff Magic Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Bowman"
+      ],
+      "items": [
+       "Bow Attack Scroll: Greater",
+       "Crossbow Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Thief"
+      ],
+      "items": [
+       "Dagger Attack Scroll: Greater",
+       "Claw Attack Scroll: Greater"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Blackbull",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 10401"
    ],
@@ -3760,9 +5038,18 @@
     {
      "do": "collect",
      "what": "Old Gladius",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 12900,
+    "meso": 1579
+   },
+   "end": {
+    "npc": "Chrishrama",
+    "place": "Sleepywood"
+   },
    "src": [
     "osmsdataexplorer.com quest 10402"
    ],
@@ -3806,6 +5093,20 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 12900,
+    "meso": 1579,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
+   "end": {
+    "npc": "Chrishrama",
+    "place": "Sleepywood"
+   },
    "src": [
     "osmsdataexplorer.com quest 10403"
    ],
@@ -3830,9 +5131,26 @@
     {
      "do": "collect",
      "what": "Hero's Gladius",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 12900,
+    "meso": 1579,
+    "pick": [
+     {
+      "items": [
+       "Hero's Gladius",
+       "Skull Earrings"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Manji",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 10404"
    ],
@@ -3883,13 +5201,22 @@
      "n": 12
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
    "end": {
     "npc": "Winston",
     "place": "East Rocky Mountain II"
    },
    "src": [
-    "osmsdataexplorer.com quest 10405",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10405"
    ],
    "checked": false
   },
@@ -3913,21 +5240,32 @@
     {
      "do": "collect",
      "what": "Winston's Recommendation",
-     "n": 1
+     "n": 1,
+     "got": "start"
     },
     {
      "do": "collect",
      "what": "Fossil Box",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Egg",
+      "c": 15
+     }
+    ]
+   },
    "end": {
-    "npc": "Winston",
-    "place": "East Rocky Mountain II"
+    "npc": "Betty",
+    "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 10406",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10406"
    ],
    "checked": false
   },
@@ -3954,13 +5292,22 @@
      "n": 8
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
    "end": {
     "npc": "Betty",
     "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 10407",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10407"
    ],
    "checked": false
   },
@@ -3981,6 +5328,20 @@
    ],
    "next": "Transporting Drake's Skull",
    "steps": [],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Orange",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Anne",
+    "place": "The Hill East of Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 10408"
    ],
@@ -4005,16 +5366,26 @@
     {
      "do": "collect",
      "what": "Stuffed Drake Skull",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Meat",
+      "c": 5
+     }
+    ]
+   },
    "end": {
-    "npc": "Anne",
-    "place": "The Hill East of Henesys"
+    "npc": "Betty",
+    "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 10409",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10409"
    ],
    "checked": false
   },
@@ -4047,7 +5418,8 @@
     {
      "do": "collect",
      "what": "Fossil Report",
-     "n": 1
+     "n": 1,
+     "got": "start"
     },
     {
      "do": "collect",
@@ -4060,13 +5432,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Leaf Earrings",
+      "c": 1
+     }
+    ]
+   },
    "end": {
-    "npc": "Betty",
-    "place": "Ellinia"
+    "npc": "Winston",
+    "place": "East Rocky Mountain II"
    },
    "src": [
-    "osmsdataexplorer.com quest 10410",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10410"
    ],
    "checked": false
   },
@@ -4094,6 +5475,20 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351,
+    "items": [
+     {
+      "n": "Return Scroll to Perion",
+      "c": 2
+     },
+     {
+      "n": "Blue Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
     "npc": "Ayan",
     "place": "Perion"
@@ -4146,6 +5541,54 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 11800,
+    "meso": 1506,
+    "pick": [
+     {
+      "cls": [
+       "Warrior"
+      ],
+      "items": [
+       "One-Handed Sword Attack Scroll: Greater",
+       "One-Handed Axe Attack Scroll: Greater",
+       "One-Handed Blunt Weapon Attack Scroll: Greater",
+       "Two-handed Sword Attack Scroll: Greater",
+       "Two-handed Axe Attack Scroll: Greater",
+       "Two-handed Blunt Weapon Attack Scroll: Greater",
+       "Spear Attack Scroll: Greater",
+       "Polearm Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Magician"
+      ],
+      "items": [
+       "Staff Magic Attack Scroll: Greater",
+       "Wand Magic Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Bowman"
+      ],
+      "items": [
+       "Bow Attack Scroll: Greater",
+       "Crossbow Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Thief"
+      ],
+      "items": [
+       "Dagger Attack Scroll: Greater",
+       "Claw Attack Scroll: Greater"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10412"
    ],
@@ -4182,6 +5625,20 @@
      "n": 50
     }
    ],
+   "reward": {
+    "exp": 11800,
+    "meso": 1506,
+    "pick": [
+     {
+      "items": [
+       "Cape STR Scroll: Intermediate",
+       "Cape DEX Scroll: Intermediate",
+       "Cape INT Scroll: Intermediate",
+       "Cape LUK Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10413"
    ],
@@ -4201,6 +5658,14 @@
    },
    "next": "Truth of the Rumor-Blackbull",
    "steps": [],
+   "reward": {
+    "exp": 2755,
+    "meso": 757
+   },
+   "end": {
+    "npc": "Blackbull",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 10414"
    ],
@@ -4223,6 +5688,14 @@
    ],
    "next": "Truth of the Rumor-Manji",
    "steps": [],
+   "reward": {
+    "exp": 2755,
+    "meso": 757
+   },
+   "end": {
+    "npc": "Ayan",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 10415"
    ],
@@ -4245,6 +5718,14 @@
    ],
    "next": "Truth of the Rumor- Dances with Balrog",
    "steps": [],
+   "reward": {
+    "exp": 2755,
+    "meso": 757
+   },
+   "end": {
+    "npc": "Manji",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 10416"
    ],
@@ -4267,6 +5748,14 @@
    ],
    "next": "Truth of the Rumor-Betty",
    "steps": [],
+   "reward": {
+    "exp": 2755,
+    "meso": 757
+   },
+   "end": {
+    "npc": "Dances with Balrog",
+    "place": "Warriors' Sanctuary"
+   },
    "src": [
     "osmsdataexplorer.com quest 10417"
    ],
@@ -4289,6 +5778,14 @@
    ],
    "next": "A Report for the Doctor",
    "steps": [],
+   "reward": {
+    "exp": 2755,
+    "meso": 757
+   },
+   "end": {
+    "npc": "Betty",
+    "place": "Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10418"
    ],
@@ -4311,6 +5808,20 @@
    ],
    "next": "Stump Research",
    "steps": [],
+   "reward": {
+    "exp": 3937,
+    "meso": 1082,
+    "items": [
+     {
+      "n": "Orange Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Winston",
+    "place": "East Rocky Mountain II"
+   },
    "src": [
     "osmsdataexplorer.com quest 10419"
    ],
@@ -4338,6 +5849,16 @@
      "n": 100
     }
    ],
+   "reward": {
+    "exp": 3937,
+    "meso": 1082,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10420"
    ],
@@ -4368,6 +5889,16 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 3937,
+    "meso": 1082,
+    "items": [
+     {
+      "n": "Gloves Crit. Rate Scroll: Chaos",
+      "c": 1
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10421"
    ],
@@ -4395,6 +5926,16 @@
      "n": 50
     }
    ],
+   "reward": {
+    "exp": 1380,
+    "meso": 614,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Winston",
     "place": "East Rocky Mountain II"
@@ -4432,6 +5973,16 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 2750,
+    "meso": 775,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Winston",
     "place": "East Rocky Mountain II"
@@ -4478,13 +6029,25 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 2750,
+    "meso": 775,
+    "random": [
+     {
+      "items": [
+       "Shoes Evasion Scroll: Intermediate",
+       "Shoes Evasion Scroll: Greater",
+       "Shoes Evasion Scroll: Chaos"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Winston",
     "place": "East Rocky Mountain II"
    },
    "src": [
-    "osmsdataexplorer.com quest 10424",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10424"
    ],
    "checked": false
   },
@@ -4535,6 +6098,22 @@
      "n": 60
     }
    ],
+   "reward": {
+    "exp": 10400,
+    "meso": 1418,
+    "random": [
+     {
+      "items": [
+       "Gloves Attack Scroll: Greater",
+       "Gloves Magic Attack Scroll: Greater"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Shawn",
+    "place": "Excavation Site <Camp>"
+   },
    "src": [
     "osmsdataexplorer.com quest 10425"
    ],
@@ -4577,6 +6156,16 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Manji",
     "place": "Perion"
@@ -4614,6 +6203,19 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 7600,
+    "meso": 1199,
+    "random": [
+     {
+      "items": [
+       "Shield Accuracy Scroll: Intermediate",
+       "Shield Accuracy Scroll: Greater",
+       "Shield Accuracy Scroll: Chaos"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10427"
    ],
@@ -4646,6 +6248,20 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 12900,
+    "meso": 1579,
+    "random": [
+     {
+      "items": [
+       "Cape STR Scroll: Intermediate",
+       "Cape DEX Scroll: Intermediate",
+       "Cape INT Scroll: Intermediate",
+       "Cape LUK Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10428"
    ],
@@ -4683,6 +6299,16 @@
      "n": 40
     }
    ],
+   "reward": {
+    "exp": 18700,
+    "meso": 1813,
+    "items": [
+     {
+      "n": "Hat Accuracy Scroll: Chaos",
+      "c": 1
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10429"
    ],
@@ -4725,6 +6351,20 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 25900,
+    "meso": 2032,
+    "items": [
+     {
+      "n": "Power Elixir",
+      "c": 5
+     }
+    ]
+   },
+   "end": {
+    "npc": "Manji",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 10430"
    ],
@@ -4755,6 +6395,30 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 25900,
+    "meso": 2032,
+    "random": [
+     {
+      "items": [
+       "One-Handed Sword Attack Scroll: Chaos",
+       "One-Handed Axe Attack Scroll: Chaos",
+       "Polearm Attack Scroll: Chaos",
+       "Bow Attack Scroll: Chaos",
+       "Crossbow Attack Scroll: Chaos",
+       "Claw Attack Scroll: Chaos",
+       "One-Handed Blunt Weapon Attack Scroll: Chaos",
+       "Dagger Attack Scroll: Chaos",
+       "Wand Magic Attack Scroll: Chaos",
+       "Staff Magic Attack Scroll: Chaos",
+       "Two-handed Sword Attack Scroll: Chaos",
+       "Two-handed Axe Attack Scroll: Chaos",
+       "Two-handed Blunt Weapon Attack Scroll: Chaos",
+       "Spear Attack Scroll: Chaos"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10431"
    ],
@@ -4774,6 +6438,14 @@
    },
    "next": "Hungry Ronnie",
    "steps": [],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023
+   },
+   "end": {
+    "npc": "Ronnie",
+    "place": "The Tree Tunnel At the Forest Up North"
+   },
    "src": [
     "osmsdataexplorer.com quest 10500"
    ],
@@ -4812,6 +6484,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Ronnie",
+    "place": "The Tree Tunnel At the Forest Up North"
+   },
    "src": [
     "osmsdataexplorer.com quest 10501"
    ],
@@ -4834,6 +6520,14 @@
    ],
    "next": "Secret to Unagi Special",
    "steps": [],
+   "reward": {
+    "exp": 4095,
+    "meso": 716
+   },
+   "end": {
+    "npc": "Rina",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 10502"
    ],
@@ -4867,6 +6561,20 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Rina",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 10503"
    ],
@@ -4892,9 +6600,18 @@
     {
      "do": "collect",
      "what": "Rina's Unagi Special",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023
+   },
+   "end": {
+    "npc": "Ronnie",
+    "place": "The Tree Tunnel At the Forest Up North"
+   },
    "src": [
     "osmsdataexplorer.com quest 10504"
    ],
@@ -4917,6 +6634,14 @@
    ],
    "next": "Cold Milk",
    "steps": [],
+   "reward": {
+    "exp": 4095,
+    "meso": 716
+   },
+   "end": {
+    "npc": "Rowen the Fairy",
+    "place": "Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10505"
    ],
@@ -4945,6 +6670,14 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023
+   },
+   "end": {
+    "npc": "Rowen the Fairy",
+    "place": "Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10506"
    ],
@@ -4970,9 +6703,18 @@
     {
      "do": "collect",
      "what": "Fresh Milk",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023
+   },
+   "end": {
+    "npc": "Ronnie",
+    "place": "The Tree Tunnel At the Forest Up North"
+   },
    "src": [
     "osmsdataexplorer.com quest 10507"
    ],
@@ -4997,9 +6739,28 @@
     {
      "do": "collect",
      "what": "Secret Book",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "items": [
+     {
+      "n": "Blue Sauna Robe",
+      "c": 1
+     },
+     {
+      "n": "Red Sauna Robe",
+      "c": 1
+     }
+    ]
+   },
+   "end": {
+    "npc": "Mr. Wetbottom",
+    "place": "VIP Sauna"
+   },
    "src": [
     "osmsdataexplorer.com quest 10508"
    ],
@@ -5023,6 +6784,18 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 3060,
+    "meso": 804,
+    "random": [
+     {
+      "items": [
+       "Overall Armor DEF Scroll: Intermediate",
+       "Overall Armor DEF Scroll: Greater"
+      ]
+     }
+    ]
+   },
    "end": {
     "npc": "Sabitrama",
     "place": "Sleepywood"
@@ -5054,6 +6827,16 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 12900,
+    "meso": 1579,
+    "items": [
+     {
+      "n": "Star Rock",
+      "c": 1
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10510"
    ],
@@ -5081,6 +6864,16 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 15600,
+    "meso": 1696,
+    "items": [
+     {
+      "n": "Cape Accuracy Scroll: Chaos",
+      "c": 1
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10511"
    ],
@@ -5116,13 +6909,22 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Hotel Receptionist",
     "place": "Sleepywood Hotel"
    },
    "src": [
-    "osmsdataexplorer.com quest 10512",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10512"
    ],
    "checked": false
   },
@@ -5142,6 +6944,22 @@
     "Tapping at the Window"
    ],
    "steps": [],
+   "reward": {
+    "exp": 1498,
+    "meso": 501,
+    "random": [
+     {
+      "items": [
+       "Shoes Jump Scroll: Lesser",
+       "Shoes Speed Scroll: Lesser"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Sabitrama",
+    "place": "Sleepywood"
+   },
    "src": [
     "osmsdataexplorer.com quest 10513"
    ],
@@ -5177,6 +6995,24 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 8280,
+    "meso": 1272,
+    "items": [
+     {
+      "n": "White Potion",
+      "c": 15
+     },
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Sabitrama",
+    "place": "Sleepywood"
+   },
    "src": [
     "osmsdataexplorer.com quest 10514"
    ],
@@ -5198,6 +7034,24 @@
     "Faces in the Dark"
    ],
    "steps": [],
+   "reward": {
+    "exp": 5796,
+    "meso": 890,
+    "random": [
+     {
+      "items": [
+       "Cape STR Scroll: Lesser",
+       "Cape DEX Scroll: Lesser",
+       "Cape INT Scroll: Lesser",
+       "Cape LUK Scroll: Lesser"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Manji",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 10515"
    ],
@@ -5226,6 +7080,20 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 7990,
+    "meso": 1228,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Zelya",
+    "place": "Cave Fairy Sanctuary"
+   },
    "src": [
     "osmsdataexplorer.com quest 10600"
    ],
@@ -5263,6 +7131,16 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 7990,
+    "meso": 1228,
+    "items": [
+     {
+      "n": "Return Scroll to Forgotten Hollow",
+      "c": 2
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10601"
    ],
@@ -5305,6 +7183,20 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 9060,
+    "meso": 1330,
+    "random": [
+     {
+      "items": [
+       "Earring STR Scroll: Greater",
+       "Earring DEX Scroll: Greater",
+       "Earring INT Scroll: Greater",
+       "Earring LUK Scroll: Greater"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10602"
    ],
@@ -5346,6 +7238,20 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 12300,
+    "meso": 1535,
+    "items": [
+     {
+      "n": "Topwear HP Scroll: Intermediate",
+      "c": 1
+     }
+    ]
+   },
+   "end": {
+    "npc": "Myra",
+    "place": "Lingering Regret"
+   },
    "src": [
     "osmsdataexplorer.com quest 10603"
    ],
@@ -5370,9 +7276,24 @@
     {
      "do": "collect",
      "what": "Ominous Rotten Branch",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 12300,
+    "meso": 1535,
+    "items": [
+     {
+      "n": "Mana Elixir",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Grendel the Really Old",
+    "place": "Magic Library"
+   },
    "src": [
     "osmsdataexplorer.com quest 10604"
    ],
@@ -5398,6 +7319,20 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 7990,
+    "meso": 1228,
+    "items": [
+     {
+      "n": "Orange Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Grendel the Really Old",
+    "place": "Magic Library"
+   },
    "src": [
     "osmsdataexplorer.com quest 10607"
    ],
@@ -5420,6 +7355,20 @@
    ],
    "next": "Tracing the Resonance",
    "steps": [],
+   "reward": {
+    "exp": 5593,
+    "meso": 859,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Arwen the Fairy",
+    "place": "Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10608"
    ],
@@ -5448,6 +7397,22 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 7990,
+    "meso": 1228,
+    "random": [
+     {
+      "items": [
+       "Hat Accuracy Scroll: Intermediate",
+       "Hat Accuracy Scroll: Greater"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Arwen the Fairy",
+    "place": "Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10609"
    ],
@@ -5470,6 +7435,20 @@
    ],
    "next": "Welcome to the Hollow",
    "steps": [],
+   "reward": {
+    "exp": 5593,
+    "meso": 859,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 10
+     }
+    ]
+   },
+   "end": {
+    "npc": "Grendel the Really Old",
+    "place": "Magic Library"
+   },
    "src": [
     "osmsdataexplorer.com quest 10610"
    ],
@@ -5491,6 +7470,54 @@
     "The Yawning Abyss"
    ],
    "steps": [],
+   "reward": {
+    "exp": 5593,
+    "meso": 859,
+    "random": [
+     {
+      "cls": [
+       "Warrior"
+      ],
+      "items": [
+       "One-Handed Sword Attack Scroll: Greater",
+       "One-Handed Axe Attack Scroll: Greater",
+       "One-Handed Blunt Weapon Attack Scroll: Greater",
+       "Two-handed Sword Attack Scroll: Greater",
+       "Two-handed Axe Attack Scroll: Greater",
+       "Two-handed Blunt Weapon Attack Scroll: Greater",
+       "Spear Attack Scroll: Greater",
+       "Polearm Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Bowman"
+      ],
+      "items": [
+       "Bow Attack Scroll: Greater",
+       "Crossbow Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Thief"
+      ],
+      "items": [
+       "Dagger Attack Scroll: Greater",
+       "Claw Attack Scroll: Greater"
+      ]
+     },
+     {
+      "cls": [
+       "Magician"
+      ],
+      "items": [
+       "Wand Magic Attack Scroll: Greater",
+       "Staff Magic Attack Scroll: Greater"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10611"
    ],
@@ -5529,6 +7556,24 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 8280,
+    "meso": 1272,
+    "items": [
+     {
+      "n": "White Potion",
+      "c": 15
+     },
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Myen",
+    "place": "Forgotten Hollow"
+   },
    "src": [
     "osmsdataexplorer.com quest 10612"
    ],
@@ -5553,7 +7598,8 @@
     {
      "do": "collect",
      "what": "Glowspore Lamp",
-     "n": 1
+     "n": 1,
+     "got": "start"
     },
     {
      "do": "collect",
@@ -5561,6 +7607,22 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 8280,
+    "meso": 1272,
+    "random": [
+     {
+      "items": [
+       "Topwear DEF Scroll: Chaos",
+       "Bottomwear DEF Scroll: Chaos"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Arwen the Fairy",
+    "place": "Ellinia"
+   },
    "src": [
     "osmsdataexplorer.com quest 10613"
    ],
@@ -5595,9 +7657,24 @@
     {
      "do": "collect",
      "what": "Winter Supply Bundle",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 10400,
+    "meso": 1418,
+    "items": [
+     {
+      "n": "Return Scroll to Forgotten Hollow",
+      "c": 3
+     }
+    ]
+   },
+   "end": {
+    "npc": "Myen",
+    "place": "Forgotten Hollow"
+   },
    "src": [
     "osmsdataexplorer.com quest 10614"
    ],
@@ -5650,6 +7727,24 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 10400,
+    "meso": 1418,
+    "items": [
+     {
+      "n": "Pansy Earrings",
+      "c": 1
+     },
+     {
+      "n": "Standing Glowspore Lamp",
+      "c": 1
+     }
+    ]
+   },
+   "end": {
+    "npc": "Myen",
+    "place": "Forgotten Hollow"
+   },
    "src": [
     "osmsdataexplorer.com quest 10615"
    ],
@@ -5683,6 +7778,24 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 12900,
+    "meso": 1579,
+    "items": [
+     {
+      "n": "White Potion",
+      "c": 15
+     },
+     {
+      "n": "Return Scroll to Forgotten Hollow",
+      "c": 2
+     }
+    ]
+   },
+   "end": {
+    "npc": "Tamya",
+    "place": "Hanging Gardens of Rot"
+   },
    "src": [
     "osmsdataexplorer.com quest 10621"
    ],
@@ -5708,9 +7821,24 @@
     {
      "do": "collect",
      "what": "Hearthkeeper's Journal",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 12900,
+    "meso": 1579,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
+   "end": {
+    "npc": "Daniel the Scholar",
+    "place": "Precipice of Darkness"
+   },
    "src": [
     "osmsdataexplorer.com quest 10622"
    ],
@@ -5747,6 +7875,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 12900,
+    "meso": 1579,
+    "items": [
+     {
+      "n": "Sap of Ancient Tree",
+      "c": 3
+     }
+    ]
+   },
+   "end": {
+    "npc": "Jaime the Explorer",
+    "place": "Decayed Tunnel III"
+   },
    "src": [
     "osmsdataexplorer.com quest 10623"
    ],
@@ -5785,6 +7927,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 15600,
+    "meso": 1667,
+    "items": [
+     {
+      "n": "Elixir",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Jaime the Explorer",
+    "place": "Decayed Tunnel III"
+   },
    "src": [
     "osmsdataexplorer.com quest 10624"
    ],
@@ -5819,9 +7975,24 @@
     {
      "do": "collect",
      "what": "Elda's Name-Charm",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 15600,
+    "meso": 1667,
+    "items": [
+     {
+      "n": "Mana Elixir",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Daniel the Scholar",
+    "place": "Precipice of Darkness"
+   },
    "src": [
     "osmsdataexplorer.com quest 10625"
    ],
@@ -5846,9 +8017,24 @@
     {
      "do": "collect",
      "what": "Elda's Last Message",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 15600,
+    "meso": 1667,
+    "items": [
+     {
+      "n": "Hearthkeeper’s Lantern",
+      "c": 1
+     }
+    ]
+   },
+   "end": {
+    "npc": "Tamya",
+    "place": "Hanging Gardens of Rot"
+   },
    "src": [
     "osmsdataexplorer.com quest 10626"
    ],
@@ -5871,6 +8057,24 @@
    ],
    "next": "No Questions Asked",
    "steps": [],
+   "reward": {
+    "exp": 11340,
+    "meso": 1207,
+    "items": [
+     {
+      "n": "Elixir",
+      "c": 10
+     },
+     {
+      "n": "Meat",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Alston",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10627"
    ],
@@ -5899,6 +8103,20 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 16200,
+    "meso": 1725,
+    "items": [
+     {
+      "n": "Mana Elixir",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Alston",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10628"
    ],
@@ -5921,6 +8139,22 @@
    ],
    "next": "Medicine Money",
    "steps": [],
+   "reward": {
+    "exp": 11340,
+    "meso": 1207,
+    "random": [
+     {
+      "items": [
+       "Shoes Jump Scroll: Greater",
+       "Shoes Speed Scroll: Greater"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Whitney",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10629"
    ],
@@ -5943,6 +8177,20 @@
    ],
    "next": "Buying Time",
    "steps": [],
+   "reward": {
+    "exp": 11340,
+    "meso": 1207,
+    "items": [
+     {
+      "n": "Meat",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Daniel the Scholar",
+    "place": "Precipice of Darkness"
+   },
    "src": [
     "osmsdataexplorer.com quest 10630"
    ],
@@ -5971,6 +8219,20 @@
      "n": 25
     }
    ],
+   "reward": {
+    "exp": 16200,
+    "meso": 1725,
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Whitney",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10631"
    ],
@@ -5993,6 +8255,20 @@
    ],
    "next": "A Rival's Gambit",
    "steps": [],
+   "reward": {
+    "exp": 11340,
+    "meso": 1207,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Dark Lord",
+    "place": "Thieves' Hideout"
+   },
    "src": [
     "osmsdataexplorer.com quest 10632"
    ],
@@ -6015,6 +8291,20 @@
    ],
    "next": "Two Thieves, One Plan",
    "steps": [],
+   "reward": {
+    "exp": 11340,
+    "meso": 1207,
+    "items": [
+     {
+      "n": "Salad",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Alston",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10633"
    ],
@@ -6048,6 +8338,20 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 16200,
+    "meso": 1725,
+    "items": [
+     {
+      "n": "Dexterity Potion",
+      "c": 3
+     }
+    ]
+   },
+   "end": {
+    "npc": "Whitney",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 10634"
    ],
@@ -6072,9 +8376,28 @@
     {
      "do": "collect",
      "what": "Myen's Ward Scrolls",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 16200,
+    "meso": 1725,
+    "random": [
+     {
+      "items": [
+       "One-Handed Sword Attack Scroll: Chaos",
+       "One-Handed Axe Attack Scroll: Chaos",
+       "One-Handed Blunt Weapon Attack Scroll: Chaos",
+       "Dagger Attack Scroll: Chaos"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Myen",
+    "place": "Forgotten Hollow"
+   },
    "src": [
     "osmsdataexplorer.com quest 10635"
    ],
@@ -6108,6 +8431,20 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 16200,
+    "meso": 1725,
+    "items": [
+     {
+      "n": "Pure Water",
+      "c": 10
+     }
+    ]
+   },
+   "end": {
+    "npc": "Glimmer",
+    "place": "Rotten House"
+   },
    "src": [
     "osmsdataexplorer.com quest 10636"
    ],
@@ -6136,6 +8473,20 @@
      "n": 50
     }
    ],
+   "reward": {
+    "exp": 16200,
+    "meso": 1725,
+    "items": [
+     {
+      "n": "Speed Potion",
+      "c": 5
+     }
+    ]
+   },
+   "end": {
+    "npc": "Glimmer",
+    "place": "Rotten House"
+   },
    "src": [
     "osmsdataexplorer.com quest 10637"
    ],
@@ -6164,6 +8515,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 16200,
+    "meso": 1725,
+    "items": [
+     {
+      "n": "Dexterity Potion",
+      "c": 5
+     }
+    ]
+   },
+   "end": {
+    "npc": "Myen",
+    "place": "Forgotten Hollow"
+   },
    "src": [
     "osmsdataexplorer.com quest 10638"
    ],
@@ -6189,9 +8554,24 @@
     {
      "do": "collect",
      "what": "Glowspore Ward",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 11340,
+    "meso": 1207,
+    "items": [
+     {
+      "n": "Pure Water",
+      "c": 10
+     }
+    ]
+   },
+   "end": {
+    "npc": "Glimmer",
+    "place": "Rotten House"
+   },
    "src": [
     "osmsdataexplorer.com quest 10639"
    ],
@@ -6227,6 +8607,20 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 16200,
+    "meso": 1725,
+    "random": [
+     {
+      "items": [
+       "Cape STR Scroll: Chaos",
+       "Cape DEX Scroll: Chaos",
+       "Cape INT Scroll: Chaos",
+       "Cape LUK Scroll: Chaos"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10640"
    ],
@@ -6251,6 +8645,16 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 10700"
    ],
@@ -6288,6 +8692,20 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 3510,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
+   "end": {
+    "npc": "Riel",
+    "place": "Florina Beach"
+   },
    "src": [
     "osmsdataexplorer.com quest 10701"
    ],
@@ -6330,6 +8748,20 @@
      "n": 60
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 7020,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
+   "end": {
+    "npc": "Riel",
+    "place": "Florina Beach"
+   },
    "src": [
     "osmsdataexplorer.com quest 10702"
    ],
@@ -6372,6 +8804,20 @@
      "n": 10
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 3510,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 30
+     }
+    ]
+   },
+   "end": {
+    "npc": "Riel",
+    "place": "Florina Beach"
+   },
    "src": [
     "osmsdataexplorer.com quest 10703"
    ],
@@ -6401,13 +8847,22 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 3400,
+    "meso": 833,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Worn Notice Board",
     "place": "Ant Tunnel Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 10800",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10800"
    ],
    "checked": false
   },
@@ -6436,13 +8891,22 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 2750,
+    "meso": 775,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Worn Notice Board",
     "place": "Ant Tunnel Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 10801",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10801"
    ],
    "checked": false
   },
@@ -6469,13 +8933,22 @@
      "n": 30
     }
    ],
+   "reward": {
+    "exp": 2750,
+    "meso": 775,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
    "end": {
     "npc": "Worn Notice Board",
     "place": "Ant Tunnel Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 10802",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 10802"
    ],
    "checked": false
   },
@@ -6506,6 +8979,16 @@
      ]
     }
    ],
+   "reward": {
+    "exp": 2750,
+    "meso": 775,
+    "items": [
+     {
+      "n": "Return Scroll to Sleepywood",
+      "c": 5
+     }
+    ]
+   },
    "end": {
     "npc": "Worn Notice Board",
     "place": "Ant Tunnel Park"
@@ -6530,6 +9013,13 @@
    },
    "next": "Finding the Instructor",
    "steps": [],
+   "reward": {
+    "exp": 4780
+   },
+   "end": {
+    "npc": "Dances with Balrog",
+    "place": "Warriors' Sanctuary"
+   },
    "src": [
     "osmsdataexplorer.com quest 20000"
    ],
@@ -6555,16 +9045,19 @@
     {
      "do": "collect",
      "what": "Dances with Balrog's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 4780
+   },
    "end": {
-    "npc": "Dances with Balrog",
-    "place": "Warriors' Sanctuary"
+    "npc": "Warrior Job Instructor",
+    "place": "West Rocky Mountain IV"
    },
    "src": [
-    "osmsdataexplorer.com quest 20001",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20001"
    ],
    "checked": false
   },
@@ -6596,8 +9089,7 @@
     "place": "West Rocky Mountain IV"
    },
    "src": [
-    "osmsdataexplorer.com quest 20002",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20002"
    ],
    "checked": false
   },
@@ -6620,16 +9112,16 @@
     {
      "do": "collect",
      "what": "The Proof of a Hero",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "end": {
-    "npc": "Warrior Job Instructor",
-    "place": "West Rocky Mountain IV"
+    "npc": "Dances with Balrog",
+    "place": "Warriors' Sanctuary"
    },
    "src": [
-    "osmsdataexplorer.com quest 20003",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20003"
    ],
    "checked": false
   },
@@ -6647,6 +9139,13 @@
    },
    "next": "Finding the Instructor",
    "steps": [],
+   "reward": {
+    "exp": 4780
+   },
+   "end": {
+    "npc": "Grendel the Really Old",
+    "place": "Magic Library"
+   },
    "src": [
     "osmsdataexplorer.com quest 20100"
    ],
@@ -6672,16 +9171,19 @@
     {
      "do": "collect",
      "what": "Grendel the Really Old's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 4780
+   },
    "end": {
-    "npc": "Grendel the Really Old",
-    "place": "Magic Library"
+    "npc": "Magician Job Instructor",
+    "place": "The Forest North of Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 20101",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20101"
    ],
    "checked": false
   },
@@ -6713,8 +9215,7 @@
     "place": "The Forest North of Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 20102",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20102"
    ],
    "checked": false
   },
@@ -6737,16 +9238,16 @@
     {
      "do": "collect",
      "what": "The Proof of a Hero",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "end": {
-    "npc": "Magician Job Instructor",
-    "place": "The Forest North of Ellinia"
+    "npc": "Grendel the Really Old",
+    "place": "Magic Library"
    },
    "src": [
-    "osmsdataexplorer.com quest 20103",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20103"
    ],
    "checked": false
   },
@@ -6764,6 +9265,13 @@
    },
    "next": "Finding the Instructor",
    "steps": [],
+   "reward": {
+    "exp": 4780
+   },
+   "end": {
+    "npc": "Athena Pierce",
+    "place": "Bowman Instructional School"
+   },
    "src": [
     "osmsdataexplorer.com quest 20200"
    ],
@@ -6789,16 +9297,19 @@
     {
      "do": "collect",
      "what": "Athena Pierce's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 4780
+   },
    "end": {
-    "npc": "Athena Pierce",
-    "place": "Bowman Instructional School"
+    "npc": "Bowman Job Instructor",
+    "place": "The Road to the Dungeon"
    },
    "src": [
-    "osmsdataexplorer.com quest 20201",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20201"
    ],
    "checked": false
   },
@@ -6830,8 +9341,7 @@
     "place": "The Road to the Dungeon"
    },
    "src": [
-    "osmsdataexplorer.com quest 20202",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20202"
    ],
    "checked": false
   },
@@ -6854,16 +9364,16 @@
     {
      "do": "collect",
      "what": "The Proof of a Hero",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "end": {
-    "npc": "Bowman Job Instructor",
-    "place": "The Road to the Dungeon"
+    "npc": "Athena Pierce",
+    "place": "Bowman Instructional School"
    },
    "src": [
-    "osmsdataexplorer.com quest 20203",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20203"
    ],
    "checked": false
   },
@@ -6881,6 +9391,13 @@
    },
    "next": "Finding the Instructor",
    "steps": [],
+   "reward": {
+    "exp": 4780
+   },
+   "end": {
+    "npc": "Dark Lord",
+    "place": "Thieves' Hideout"
+   },
    "src": [
     "osmsdataexplorer.com quest 20300"
    ],
@@ -6906,16 +9423,19 @@
     {
      "do": "collect",
      "what": "The Dark Lord's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 4780
+   },
    "end": {
-    "npc": "Dark Lord",
-    "place": "Thieves' Hideout"
+    "npc": "Thief Job Instructor",
+    "place": "Construction Site North of Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 20301",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20301"
    ],
    "checked": false
   },
@@ -6947,8 +9467,7 @@
     "place": "Construction Site North of Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 20302",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20302"
    ],
    "checked": false
   },
@@ -6971,16 +9490,16 @@
     {
      "do": "collect",
      "what": "The Proof of a Hero",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "end": {
-    "npc": "Thief Job Instructor",
-    "place": "Construction Site North of Kerning City"
+    "npc": "Dark Lord",
+    "place": "Thieves' Hideout"
    },
    "src": [
-    "osmsdataexplorer.com quest 20303",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 20303"
    ],
    "checked": false
   },
@@ -6989,6 +9508,10 @@
    "title": "\"Mar\" the Fairy and the Water of Life",
    "region": "Ellinia",
    "steps": [],
+   "end": {
+    "npc": "Mar the Fairy",
+    "place": "Marr's Forest"
+   },
    "src": [
     "osmsdataexplorer.com quest 80000"
    ],
@@ -7013,13 +9536,22 @@
      "n": 15
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Set of Match Cards",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Casey",
     "place": "Henesys Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 80001",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80001"
    ],
    "checked": false
   },
@@ -7052,13 +9584,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Slime & Mushroom Omok Set",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Casey",
     "place": "Henesys Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 80002",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80002"
    ],
    "checked": false
   },
@@ -7094,13 +9635,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Slime & Pig Omok Set",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Casey",
     "place": "Henesys Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 80003",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80003"
    ],
    "checked": false
   },
@@ -7136,13 +9686,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Slime & Octopus Omok Set",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Casey",
     "place": "Henesys Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 80004",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80004"
    ],
    "checked": false
   },
@@ -7178,13 +9737,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Pig & Mushroom Omok Set",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Casey",
     "place": "Henesys Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 80005",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80005"
    ],
    "checked": false
   },
@@ -7220,13 +9788,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Octopus & Mushroom Omok Set",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Casey",
     "place": "Henesys Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 80006",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80006"
    ],
    "checked": false
   },
@@ -7262,13 +9839,22 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Pig & Octopus Omok Set",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Casey",
     "place": "Henesys Park"
    },
    "src": [
-    "osmsdataexplorer.com quest 80007",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80007"
    ],
    "checked": false
   },
@@ -7310,6 +9896,10 @@
      "n": 5
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351
+   },
    "end": {
     "npc": "Silas Irons",
     "place": "Perion"
@@ -7375,13 +9965,22 @@
      "is_crafting": true
     }
    ],
+   "reward": {
+    "exp": 3060,
+    "meso": 804,
+    "items": [
+     {
+      "n": "Armor Crafting Catalyst",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Silas Irons",
     "place": "Perion"
    },
    "src": [
-    "osmsdataexplorer.com quest 80009",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80009"
    ],
    "checked": false
   },
@@ -7425,6 +10024,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Smithing Kit",
+      "c": 1
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Crafting Weekly Quest",
+    "cadence": "weekly",
+    "pool_size": 6,
+    "select_count": 1
+   },
    "end": {
     "npc": "Silas Irons",
     "place": "Perion"
@@ -7461,6 +10076,10 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351
+   },
    "end": {
     "npc": "Mr. Thunder",
     "place": "Perion"
@@ -7511,13 +10130,22 @@
      "is_crafting": true
     }
    ],
+   "reward": {
+    "exp": 3060,
+    "meso": 804,
+    "items": [
+     {
+      "n": "One-Handed Weapon Crafting Catalyst",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Mr. Thunder",
     "place": "Perion"
    },
    "src": [
-    "osmsdataexplorer.com quest 80012",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80012"
    ],
    "checked": false
   },
@@ -7562,6 +10190,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Weaponcrafting Kit",
+      "c": 1
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Crafting Weekly Quest",
+    "cadence": "weekly",
+    "pool_size": 6,
+    "select_count": 1
+   },
    "end": {
     "npc": "Mr. Thunder",
     "place": "Perion"
@@ -7600,6 +10244,10 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351
+   },
    "end": {
     "npc": "Francois",
     "place": "Ellinia"
@@ -7650,13 +10298,22 @@
      "is_crafting": true
     }
    ],
+   "reward": {
+    "exp": 3060,
+    "meso": 804,
+    "items": [
+     {
+      "n": "Armor Crafting Catalyst",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Francois",
     "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 80015",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80015"
    ],
    "checked": false
   },
@@ -7701,6 +10358,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Tailoring Kit",
+      "c": 1
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Crafting Weekly Quest",
+    "cadence": "weekly",
+    "pool_size": 6,
+    "select_count": 1
+   },
    "end": {
     "npc": "Francois",
     "place": "Ellinia"
@@ -7739,6 +10412,10 @@
      "n": 20
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351
+   },
    "end": {
     "npc": "Vicious",
     "place": "Henesys Market"
@@ -7789,13 +10466,22 @@
      "is_crafting": true
     }
    ],
+   "reward": {
+    "exp": 3060,
+    "meso": 804,
+    "items": [
+     {
+      "n": "Two-Handed Weapon Crafting Catalyst",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Vicious",
     "place": "Henesys Market"
    },
    "src": [
-    "osmsdataexplorer.com quest 80018",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80018"
    ],
    "checked": false
   },
@@ -7840,6 +10526,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Woodcrafting Kit",
+      "c": 1
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Crafting Weekly Quest",
+    "cadence": "weekly",
+    "pool_size": 6,
+    "select_count": 1
+   },
    "end": {
     "npc": "Vicious",
     "place": "Henesys Market"
@@ -7878,6 +10580,10 @@
      "n": 5
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351
+   },
    "end": {
     "npc": "JM From tha Streetz",
     "place": "Kerning City"
@@ -7928,6 +10634,16 @@
      "is_crafting": true
     }
    ],
+   "reward": {
+    "exp": 3060,
+    "meso": 804,
+    "items": [
+     {
+      "n": "Armor Crafting Catalyst",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "JM From tha Streetz",
     "place": "Kerning City"
@@ -7979,6 +10695,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Leatherworking Kit",
+      "c": 1
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Crafting Weekly Quest",
+    "cadence": "weekly",
+    "pool_size": 6,
+    "select_count": 1
+   },
    "end": {
     "npc": "JM From tha Streetz",
     "place": "Kerning City"
@@ -8017,6 +10749,10 @@
      "n": 1
     }
    ],
+   "reward": {
+    "exp": 188,
+    "meso": 351
+   },
    "end": {
     "npc": "Chrishrama",
     "place": "Sleepywood"
@@ -8067,6 +10803,16 @@
      "is_crafting": true
     }
    ],
+   "reward": {
+    "exp": 3060,
+    "meso": 804,
+    "items": [
+     {
+      "n": "Scroll Crafting Catalyst",
+      "c": 1
+     }
+    ]
+   },
    "end": {
     "npc": "Chrishrama",
     "place": "Sleepywood"
@@ -8118,6 +10864,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 669,
+    "meso": 497,
+    "items": [
+     {
+      "n": "Arcforging Kit",
+      "c": 1
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Crafting Weekly Quest",
+    "cadence": "weekly",
+    "pool_size": 6,
+    "select_count": 1
+   },
    "end": {
     "npc": "Chrishrama",
     "place": "Sleepywood"
@@ -8145,16 +10907,20 @@
     {
      "do": "collect",
      "what": "Lewis's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 424,
+    "meso": 306
+   },
    "end": {
-    "npc": "Lewis",
-    "place": "Free Market Entrance"
+    "npc": "Chief Stan",
+    "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 80026",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80026"
    ],
    "checked": false
   },
@@ -8177,16 +10943,26 @@
     {
      "do": "collect",
      "what": "Chief Stan's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 424,
+    "meso": 306,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
-    "npc": "Chief Stan",
-    "place": "Henesys"
+    "npc": "Lewis",
+    "place": "Free Market Entrance"
    },
    "src": [
-    "osmsdataexplorer.com quest 80027",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80027"
    ],
    "checked": false
   },
@@ -8210,16 +10986,20 @@
     {
      "do": "collect",
      "what": "Lewis's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 424,
+    "meso": 306
+   },
    "end": {
-    "npc": "Lewis",
-    "place": "Free Market Entrance"
+    "npc": "Dances with Balrog",
+    "place": "Warriors' Sanctuary"
    },
    "src": [
-    "osmsdataexplorer.com quest 80028",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80028"
    ],
    "checked": false
   },
@@ -8242,16 +11022,26 @@
     {
      "do": "collect",
      "what": "Dances with Balrog's Letter",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
+   "reward": {
+    "exp": 424,
+    "meso": 306,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
-    "npc": "Dances with Balrog",
-    "place": "Warriors' Sanctuary"
+    "npc": "Lewis",
+    "place": "Free Market Entrance"
    },
    "src": [
-    "osmsdataexplorer.com quest 80029",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 80029"
    ],
    "checked": false
   },
@@ -8298,8 +11088,7 @@
     "place": "Ellinia"
    },
    "src": [
-    "osmsdataexplorer.com quest 500001",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 500001"
    ],
    "checked": false
   },
@@ -8424,6 +11213,10 @@
     "[Event] Beyond the Unknown"
    ],
    "steps": [],
+   "end": {
+    "npc": "Cherry",
+    "place": "Ellinia Station"
+   },
    "src": [
     "osmsdataexplorer.com quest 500008"
    ],
@@ -8480,8 +11273,7 @@
     "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 500010",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 500010"
    ],
    "checked": false
   },
@@ -8532,6 +11324,10 @@
     "[Event] Thanksgiving Pumpkin Pie"
    ],
    "steps": [],
+   "end": {
+    "npc": "Grandma Benson",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 500013"
    ],
@@ -8609,6 +11405,24 @@
    "region": "Citizenship",
    "next": "To the Gray City, Kerning City",
    "steps": [],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Red Potion",
+      "c": 5
+     },
+     {
+      "n": "Blue Potion",
+      "c": 8
+     }
+    ]
+   },
+   "end": {
+    "npc": "Arthur",
+    "place": "Henesys Town Hall"
+   },
    "src": [
     "osmsdataexplorer.com quest 506000"
    ],
@@ -8633,6 +11447,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Rina",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506001"
    ],
@@ -8661,6 +11502,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Rina",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506002"
    ],
@@ -8685,6 +11553,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Mrs. Ming Ming",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506003"
    ],
@@ -8713,6 +11608,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Mrs. Ming Ming",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506004"
    ],
@@ -8737,6 +11659,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Camila",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506005"
    ],
@@ -8765,6 +11714,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Camila",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506006"
    ],
@@ -8789,6 +11765,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Bruce",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506007"
    ],
@@ -8817,6 +11820,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Bruce",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506008"
    ],
@@ -8841,6 +11871,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Maya",
+    "place": "Henesys Townstreet"
+   },
    "src": [
     "osmsdataexplorer.com quest 506009"
    ],
@@ -8869,6 +11926,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Maya",
+    "place": "Henesys Townstreet"
+   },
    "src": [
     "osmsdataexplorer.com quest 506010"
    ],
@@ -8893,6 +11977,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Pia",
+    "place": "Henesys Park"
+   },
    "src": [
     "osmsdataexplorer.com quest 506011"
    ],
@@ -8921,6 +12032,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Pia",
+    "place": "Henesys Park"
+   },
    "src": [
     "osmsdataexplorer.com quest 506012"
    ],
@@ -8945,6 +12083,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Anne",
+    "place": "The Hill East of Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506013"
    ],
@@ -8973,6 +12138,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Anne",
+    "place": "The Hill East of Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506014"
    ],
@@ -8997,6 +12189,33 @@
      "grade": 5
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Chief Stan",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506015"
    ],
@@ -9025,6 +12244,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 4095,
+    "meso": 716,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Chief Stan",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506016"
    ],
@@ -9049,6 +12295,33 @@
      "grade": 5
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Athena Pierce",
+    "place": "Bowman Instructional School"
+   },
    "src": [
     "osmsdataexplorer.com quest 506017"
    ],
@@ -9074,6 +12347,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 4095,
+    "meso": 716,
+    "town": {
+     "town": "Henesys",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Athena Pierce",
+    "place": "Bowman Instructional School"
+   },
    "src": [
     "osmsdataexplorer.com quest 506018"
    ],
@@ -9105,6 +12405,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9141,6 +12457,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9177,6 +12509,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9213,6 +12561,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9249,6 +12613,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9285,6 +12665,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9321,6 +12717,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 982,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9357,6 +12769,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9393,6 +12821,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9429,6 +12873,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9465,6 +12925,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 3750,
+    "meso": 862,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9501,6 +12977,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9537,6 +13029,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9573,6 +13081,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9609,6 +13133,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 9060,
+    "meso": 1330,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9645,6 +13185,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9681,6 +13237,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 14200,
+    "meso": 1638,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Henesys Weekly",
+    "cadence": "weekly",
+    "pool_size": 17,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -9716,6 +13288,14 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 687,
+    "meso": 388
+   },
+   "end": {
+    "npc": "Mrs. Ming Ming",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506036"
    ],
@@ -9741,7 +13321,8 @@
     {
      "do": "collect",
      "what": "Mrs. Ming Ming's Cooking Recipe",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -9751,13 +13332,16 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 687,
+    "meso": 388
+   },
    "end": {
-    "npc": "Mrs. Ming Ming",
+    "npc": "Bruce",
     "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 506037",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506037"
    ],
    "checked": false
   },
@@ -9806,13 +13390,22 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
     "npc": "Bruce",
     "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 506038",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506038"
    ],
    "checked": false
   },
@@ -9836,7 +13429,8 @@
     {
      "do": "collect",
      "what": "Bruce's Special Cake",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -9846,13 +13440,22 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
-    "npc": "Bruce",
-    "place": "Henesys"
+    "npc": "Ayan",
+    "place": "Perion"
    },
    "src": [
-    "osmsdataexplorer.com quest 506039",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506039"
    ],
    "checked": false
   },
@@ -9879,6 +13482,24 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "random": [
+     {
+      "items": [
+       "Pet Equip Speed Scroll: Intermediate",
+       "Pet Equip Speed Scroll: Greater",
+       "Pet Equip Jump Scroll: Intermediate",
+       "Pet Equip Jump Scroll: Greater"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Bruce",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506040"
    ],
@@ -9909,6 +13530,14 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 2625,
+    "meso": 603
+   },
+   "end": {
+    "npc": "Jay",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506041"
    ],
@@ -9938,6 +13567,14 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 2625,
+    "meso": 603
+   },
+   "end": {
+    "npc": "Mrs. Ming Ming",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506042"
    ],
@@ -9973,13 +13610,22 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 3750,
+    "meso": 862,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
    "end": {
     "npc": "Mrs. Ming Ming",
     "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 506043",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506043"
    ],
    "checked": false
   },
@@ -10003,7 +13649,8 @@
     {
      "do": "collect",
      "what": "Chief Stan's Hammer",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -10013,13 +13660,22 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 2625,
+    "meso": 603,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
    "end": {
-    "npc": "Mrs. Ming Ming",
+    "npc": "Chief Stan",
     "place": "Henesys"
    },
    "src": [
-    "osmsdataexplorer.com quest 506044",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506044"
    ],
    "checked": false
   },
@@ -10046,6 +13702,24 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 3750,
+    "meso": 862,
+    "pick": [
+     {
+      "items": [
+       "Earring STR Scroll: Intermediate",
+       "Earring DEX Scroll: Intermediate",
+       "Earring INT Scroll: Intermediate",
+       "Earring LUK Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Mrs. Ming Ming",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506045"
    ],
@@ -10076,6 +13750,14 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 5117,
+    "meso": 819
+   },
+   "end": {
+    "npc": "Pia",
+    "place": "Henesys Park"
+   },
    "src": [
     "osmsdataexplorer.com quest 506046"
    ],
@@ -10105,6 +13787,14 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 5117,
+    "meso": 819
+   },
+   "end": {
+    "npc": "Camila",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506047"
    ],
@@ -10140,6 +13830,20 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Camila",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 506048"
    ],
@@ -10165,7 +13869,8 @@
     {
      "do": "collect",
      "what": "Smooth Horn Marble",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -10175,6 +13880,20 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Pia",
+    "place": "Henesys Park"
+   },
    "src": [
     "osmsdataexplorer.com quest 506049"
    ],
@@ -10203,6 +13922,21 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "pick": [
+     {
+      "items": [
+       "Overall Armor DEF Scroll: Intermediate",
+       "Overall Armor STR Scroll: Intermediate",
+       "Overall Armor DEX Scroll: Intermediate",
+       "Overall Armor INT Scroll: Intermediate",
+       "Overall Armor LUK Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 506050"
    ],
@@ -10239,6 +13973,20 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "items": [
+     {
+      "n": "Elixir",
+      "c": 10
+     }
+    ]
+   },
+   "end": {
+    "npc": "Maya",
+    "place": "Henesys Townstreet"
+   },
    "src": [
     "osmsdataexplorer.com quest 506051"
    ],
@@ -10268,6 +14016,14 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477
+   },
+   "end": {
+    "npc": "Chrishrama",
+    "place": "Sleepywood"
+   },
    "src": [
     "osmsdataexplorer.com quest 506052"
    ],
@@ -10303,6 +14059,20 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Chrishrama",
+    "place": "Sleepywood"
+   },
    "src": [
     "osmsdataexplorer.com quest 506053"
    ],
@@ -10332,6 +14102,14 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477
+   },
+   "end": {
+    "npc": "Manji",
+    "place": "Perion"
+   },
    "src": [
     "osmsdataexplorer.com quest 506054"
    ],
@@ -10360,6 +14138,22 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "random": [
+     {
+      "items": [
+       "Gloves Crit. Rate Scroll: Intermediate",
+       "Gloves Crit. Rate Scroll: Greater"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Maya",
+    "place": "Henesys Townstreet"
+   },
    "src": [
     "osmsdataexplorer.com quest 506055"
    ],
@@ -10382,6 +14176,14 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 12460,
+    "meso": 1248
+   },
+   "end": {
+    "npc": "Athena Pierce",
+    "place": "Bowman Instructional School"
+   },
    "src": [
     "osmsdataexplorer.com quest 506056"
    ],
@@ -10417,6 +14219,20 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 17800,
+    "meso": 1784,
+    "items": [
+     {
+      "n": "Elixir",
+      "c": 10
+     }
+    ]
+   },
+   "end": {
+    "npc": "Athena Pierce",
+    "place": "Bowman Instructional School"
+   },
    "src": [
     "osmsdataexplorer.com quest 506057"
    ],
@@ -10442,7 +14258,8 @@
     {
      "do": "collect",
      "what": "Broken Wooden Bow",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -10452,6 +14269,14 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 12460,
+    "meso": 1248
+   },
+   "end": {
+    "npc": "Vicious",
+    "place": "Henesys Market"
+   },
    "src": [
     "osmsdataexplorer.com quest 506058"
    ],
@@ -10492,6 +14317,20 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 17800,
+    "meso": 1784,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Vicious",
+    "place": "Henesys Market"
+   },
    "src": [
     "osmsdataexplorer.com quest 506059"
    ],
@@ -10516,7 +14355,8 @@
     {
      "do": "collect",
      "what": "Repaired Wooden Bow",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -10526,6 +14366,20 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 17800,
+    "meso": 1784,
+    "items": [
+     {
+      "n": "Henesys Earrings",
+      "c": 1
+     }
+    ]
+   },
+   "end": {
+    "npc": "Athena Pierce",
+    "place": "Bowman Instructional School"
+   },
    "src": [
     "osmsdataexplorer.com quest 506060"
    ],
@@ -10552,6 +14406,14 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 772,
+    "meso": 388
+   },
+   "end": {
+    "npc": "Tommy",
+    "place": "Henesys Town Hall"
+   },
    "src": [
     "osmsdataexplorer.com quest 506061"
    ],
@@ -10580,6 +14442,24 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 772,
+    "meso": 388,
+    "items": [
+     {
+      "n": "Oak Window",
+      "c": 1
+     },
+     {
+      "n": "Corked Storage Jar",
+      "c": 1
+     },
+     {
+      "n": "Oak Barrel",
+      "c": 1
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 506062"
    ],
@@ -10600,6 +14480,20 @@
     "To Henesys, the Prairie Town"
    ],
    "steps": [],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Red Potion",
+      "c": 8
+     },
+     {
+      "n": "Blue Potion",
+      "c": 8
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 506100"
    ],
@@ -10624,6 +14518,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Alex",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506101"
    ],
@@ -10652,6 +14573,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Alex",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506102"
    ],
@@ -10676,6 +14624,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Shumi",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506103"
    ],
@@ -10704,6 +14679,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Shumi",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506104"
    ],
@@ -10728,6 +14730,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Nella",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506105"
    ],
@@ -10756,6 +14785,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Nella",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506106"
    ],
@@ -10780,6 +14836,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Icarus",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506107"
    ],
@@ -10808,6 +14891,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Icarus",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506108"
    ],
@@ -10832,6 +14942,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Jane Doe",
+    "place": "Niora Hospital"
+   },
    "src": [
     "osmsdataexplorer.com quest 506109"
    ],
@@ -10860,6 +14997,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Jane Doe",
+    "place": "Niora Hospital"
+   },
    "src": [
     "osmsdataexplorer.com quest 506110"
    ],
@@ -10884,6 +15048,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Jake",
+    "place": "Subway Ticketing Booth"
+   },
    "src": [
     "osmsdataexplorer.com quest 506111"
    ],
@@ -10912,6 +15103,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Jake",
+    "place": "Subway Ticketing Booth"
+   },
    "src": [
     "osmsdataexplorer.com quest 506112"
    ],
@@ -10936,6 +15154,33 @@
      "grade": 1
     }
    ],
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Orange",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Mr. Pickall",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506113"
    ],
@@ -10964,6 +15209,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 233,
+    "meso": 286,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Mr. Pickall",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506114"
    ],
@@ -10988,6 +15260,33 @@
      "grade": 5
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Chun Ji",
+    "place": "Kerning City Construction Site"
+   },
    "src": [
     "osmsdataexplorer.com quest 506115"
    ],
@@ -11016,6 +15315,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 4095,
+    "meso": 716,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Chun Ji",
+    "place": "Kerning City Construction Site"
+   },
    "src": [
     "osmsdataexplorer.com quest 506116"
    ],
@@ -11040,6 +15366,33 @@
      "grade": 5
     }
    ],
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Dark Lord",
+    "place": "Thieves' Hideout"
+   },
    "src": [
     "osmsdataexplorer.com quest 506117"
    ],
@@ -11068,6 +15421,33 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 4095,
+    "meso": 716,
+    "town": {
+     "town": "Kerning City",
+     "pts": [
+      100,
+      325
+     ]
+    },
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 8
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Daily",
+    "cadence": "daily",
+    "pool_size": 18,
+    "select_count": 1
+   },
+   "end": {
+    "npc": "Dark Lord",
+    "place": "Thieves' Hideout"
+   },
    "src": [
     "osmsdataexplorer.com quest 506118"
    ],
@@ -11099,6 +15479,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11135,6 +15531,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11171,6 +15583,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11207,6 +15635,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11243,6 +15687,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11279,6 +15739,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 334,
+    "meso": 409,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11315,6 +15791,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11351,6 +15843,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11387,6 +15895,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11423,6 +15947,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 2140,
+    "meso": 716,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11459,6 +15999,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 3750,
+    "meso": 862,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11495,6 +16051,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11531,6 +16103,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11567,6 +16155,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 5850,
+    "meso": 1023,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11603,6 +16207,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11639,6 +16259,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 9060,
+    "meso": 1330,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11675,6 +16311,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11711,6 +16363,22 @@
     }
    ],
    "repeat": true,
+   "reward": {
+    "exp": 14200,
+    "meso": 1638,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "rotation": {
+    "group": "Citizenship Kerning City Weekly",
+    "cadence": "weekly",
+    "pool_size": 18,
+    "select_count": 1
+   },
    "end": {
     "npc": "Community Board",
     "place": "Henesys"
@@ -11745,6 +16413,14 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 687,
+    "meso": 388
+   },
+   "end": {
+    "npc": "Mong from Kong",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506137"
    ],
@@ -11785,13 +16461,22 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 10
+     }
+    ]
+   },
    "end": {
     "npc": "Mong from Kong",
     "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 506138",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506138"
    ],
    "checked": false
   },
@@ -11819,6 +16504,14 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555
+   },
+   "end": {
+    "npc": "Mr. Goldstein",
+    "place": "Lith Harbor"
+   },
    "src": [
     "osmsdataexplorer.com quest 506139"
    ],
@@ -11844,7 +16537,8 @@
     {
      "do": "collect",
      "what": "Vitamin Gummy",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -11854,13 +16548,16 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555
+   },
    "end": {
-    "npc": "Mr. Goldstein",
-    "place": "Lith Harbor"
+    "npc": "Mong from Kong",
+    "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 506140",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506140"
    ],
    "checked": false
   },
@@ -11883,7 +16580,8 @@
     {
      "do": "collect",
      "what": "Special Stirge Phobia Cure",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -11893,13 +16591,26 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 982,
+    "meso": 555,
+    "random": [
+     {
+      "items": [
+       "Pet Equip Speed Scroll: Intermediate",
+       "Pet Equip Speed Scroll: Greater",
+       "Pet Equip Jump Scroll: Intermediate",
+       "Pet Equip Jump Scroll: Greater"
+      ]
+     }
+    ]
+   },
    "end": {
-    "npc": "Mong from Kong",
-    "place": "Kerning City"
+    "npc": "Jake",
+    "place": "Subway Ticketing Booth"
    },
    "src": [
-    "osmsdataexplorer.com quest 506141",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506141"
    ],
    "checked": false
   },
@@ -11934,13 +16645,22 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 3750,
+    "meso": 862,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 15
+     }
+    ]
+   },
    "end": {
     "npc": "Alex",
     "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 506142",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506142"
    ],
    "checked": false
   },
@@ -11964,7 +16684,8 @@
     {
      "do": "collect",
      "what": "A Gift for Nella",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -11974,13 +16695,16 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 2625,
+    "meso": 603
+   },
    "end": {
-    "npc": "Alex",
+    "npc": "Nella",
     "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 506143",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506143"
    ],
    "checked": false
   },
@@ -12008,6 +16732,20 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 3750,
+    "meso": 862,
+    "items": [
+     {
+      "n": "Lemon",
+      "c": 15
+     }
+    ]
+   },
+   "end": {
+    "npc": "Alex",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506144"
    ],
@@ -12033,7 +16771,8 @@
     {
      "do": "collect",
      "what": "A Gift for JM",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -12043,13 +16782,16 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 2625,
+    "meso": 603
+   },
    "end": {
-    "npc": "Alex",
+    "npc": "JM From tha Streetz",
     "place": "Kerning City"
    },
    "src": [
-    "osmsdataexplorer.com quest 506145",
-    "maplestory-classic.com（交给谁）"
+    "osmsdataexplorer.com quest 506145"
    ],
    "checked": false
   },
@@ -12076,6 +16818,24 @@
      "grade": 4
     }
    ],
+   "reward": {
+    "exp": 3750,
+    "meso": 862,
+    "pick": [
+     {
+      "items": [
+       "Earring STR Scroll: Intermediate",
+       "Earring DEX Scroll: Intermediate",
+       "Earring INT Scroll: Intermediate",
+       "Earring LUK Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Alex",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506146"
    ],
@@ -12112,6 +16872,20 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Jane Doe",
+    "place": "Niora Hospital"
+   },
    "src": [
     "osmsdataexplorer.com quest 506147"
    ],
@@ -12141,6 +16915,14 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 5117,
+    "meso": 819
+   },
+   "end": {
+    "npc": "Roxy",
+    "place": "Kerning City Civic Center"
+   },
    "src": [
     "osmsdataexplorer.com quest 506148"
    ],
@@ -12170,6 +16952,14 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 5117,
+    "meso": 819
+   },
+   "end": {
+    "npc": "Nella",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506149"
    ],
@@ -12205,6 +16995,20 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "items": [
+     {
+      "n": "Supreme Dexterity Potion",
+      "c": 3
+     }
+    ]
+   },
+   "end": {
+    "npc": "Nella",
+    "place": "Kerning City"
+   },
    "src": [
     "osmsdataexplorer.com quest 506150"
    ],
@@ -12233,6 +17037,21 @@
      "grade": 6
     }
    ],
+   "reward": {
+    "exp": 7310,
+    "meso": 1170,
+    "pick": [
+     {
+      "items": [
+       "Overall Armor DEF Scroll: Intermediate",
+       "Overall Armor STR Scroll: Intermediate",
+       "Overall Armor DEX Scroll: Intermediate",
+       "Overall Armor INT Scroll: Intermediate",
+       "Overall Armor LUK Scroll: Intermediate"
+      ]
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 506151"
    ],
@@ -12273,6 +17092,20 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "items": [
+     {
+      "n": "Blue Potion",
+      "c": 20
+     }
+    ]
+   },
+   "end": {
+    "npc": "Chun Ji",
+    "place": "Kerning City Construction Site"
+   },
    "src": [
     "osmsdataexplorer.com quest 506152"
    ],
@@ -12302,6 +17135,14 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 7980,
+    "meso": 1033
+   },
+   "end": {
+    "npc": "Roxy",
+    "place": "Kerning City Civic Center"
+   },
    "src": [
     "osmsdataexplorer.com quest 506153"
    ],
@@ -12331,6 +17172,14 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 7980,
+    "meso": 1033
+   },
+   "end": {
+    "npc": "Jane Doe",
+    "place": "Niora Hospital"
+   },
    "src": [
     "osmsdataexplorer.com quest 506154"
    ],
@@ -12369,6 +17218,20 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "items": [
+     {
+      "n": "Elixir",
+      "c": 10
+     }
+    ]
+   },
+   "end": {
+    "npc": "Roxy",
+    "place": "Kerning City Civic Center"
+   },
    "src": [
     "osmsdataexplorer.com quest 506155"
    ],
@@ -12397,6 +17260,22 @@
      "grade": 8
     }
    ],
+   "reward": {
+    "exp": 11400,
+    "meso": 1477,
+    "random": [
+     {
+      "items": [
+       "Gloves Crit. Rate Scroll: Intermediate",
+       "Gloves Crit. Rate Scroll: Greater"
+      ]
+     }
+    ]
+   },
+   "end": {
+    "npc": "Chun Ji",
+    "place": "Kerning City Construction Site"
+   },
    "src": [
     "osmsdataexplorer.com quest 506156"
    ],
@@ -12419,6 +17298,14 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 12460,
+    "meso": 1248
+   },
+   "end": {
+    "npc": "Dark Lord",
+    "place": "Thieves' Hideout"
+   },
    "src": [
     "osmsdataexplorer.com quest 506157"
    ],
@@ -12454,6 +17341,14 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 17800,
+    "meso": 1784
+   },
+   "end": {
+    "npc": "Dark Lord",
+    "place": "Thieves' Hideout"
+   },
    "src": [
     "osmsdataexplorer.com quest 506158"
    ],
@@ -12479,7 +17374,8 @@
     {
      "do": "collect",
      "what": "Encrypted Document",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -12489,6 +17385,14 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 17800,
+    "meso": 1784
+   },
+   "end": {
+    "npc": "Slade",
+    "place": "The Hermit's Cabin"
+   },
    "src": [
     "osmsdataexplorer.com quest 506159"
    ],
@@ -12524,6 +17428,20 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 17800,
+    "meso": 1784,
+    "items": [
+     {
+      "n": "Mana Elixir",
+      "c": 10
+     }
+    ]
+   },
+   "end": {
+    "npc": "Slade",
+    "place": "The Hermit's Cabin"
+   },
    "src": [
     "osmsdataexplorer.com quest 506160"
    ],
@@ -12548,7 +17466,8 @@
     {
      "do": "collect",
      "what": "Deciphered Document",
-     "n": 1
+     "n": 1,
+     "got": "start"
     }
    ],
    "also": [
@@ -12558,6 +17477,20 @@
      "grade": 10
     }
    ],
+   "reward": {
+    "exp": 17800,
+    "meso": 1784,
+    "items": [
+     {
+      "n": "Kerning City Earrings",
+      "c": 1
+     }
+    ]
+   },
+   "end": {
+    "npc": "Dark Lord",
+    "place": "Thieves' Hideout"
+   },
    "src": [
     "osmsdataexplorer.com quest 506161"
    ],
@@ -12584,6 +17517,14 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 772,
+    "meso": 388
+   },
+   "end": {
+    "npc": "Jack",
+    "place": "Kerning City Civic Center"
+   },
    "src": [
     "osmsdataexplorer.com quest 506162"
    ],
@@ -12612,6 +17553,24 @@
      "grade": 2
     }
    ],
+   "reward": {
+    "exp": 772,
+    "meso": 388,
+    "items": [
+     {
+      "n": "Metal Window",
+      "c": 1
+     },
+     {
+      "n": "Small Potted Vine",
+      "c": 1
+     },
+     {
+      "n": "Metal Trash Can",
+      "c": 1
+     }
+    ]
+   },
    "src": [
     "osmsdataexplorer.com quest 506163"
    ],
@@ -12676,6 +17635,10 @@
     "place": "Henesys"
    },
    "steps": [],
+   "end": {
+    "npc": "Jay",
+    "place": "Henesys"
+   },
    "src": [
     "osmsdataexplorer.com quest 600004"
    ],
@@ -12819,7 +17782,11 @@
    "src": [
     "maplestory-classic.com/quests/asking-after-chun-ji"
    ],
-   "checked": false
+   "checked": false,
+   "end": {
+    "npc": "Chun Ji",
+    "place": "Kerning City Construction Site"
+   }
   },
   {
    "id": "mcw.asking-after-mr-pickall-the-town-resident",
@@ -12839,7 +17806,11 @@
    "src": [
     "maplestory-classic.com/quests/asking-after-mr-pickall-the-town-resident"
    ],
-   "checked": false
+   "checked": false,
+   "end": {
+    "npc": "Mr. Pickall",
+    "place": "Kerning City"
+   }
   },
   {
    "id": "mcw.event-gathering-leaves",
@@ -12928,7 +17899,11 @@
    "src": [
     "maplestory-classic.com/quests/first-greeting-with-chun-ji"
    ],
-   "checked": false
+   "checked": false,
+   "end": {
+    "npc": "Chun Ji",
+    "place": "Kerning City Construction Site"
+   }
   }
  ]
 }

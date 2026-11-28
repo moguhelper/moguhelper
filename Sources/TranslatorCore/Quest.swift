@@ -134,21 +134,6 @@ public enum QuestDetector {
         return (Double(start) / Double(h), Double(end + 1) / Double(h))
     }
 
-    /// 快速确认窗口还在：截一条细横条（边框线所在位置），里面有没有一段足够长的边框色横线
-    public static func hasFrameLine(in img: CGImage, minRun: Int) -> Bool {
-        guard let (buf, w, h) = TooltipDetector.rgba(img) else { return false }
-        for y in 0..<h {
-            var run = 0
-            for x in 0..<w {
-                let i = (y * w + x) * 4
-                if isFrame(Int(buf[i]), Int(buf[i + 1]), Int(buf[i + 2]), tol: 45) {
-                    run += 1
-                    if run >= minRun { return true }
-                } else { run = 0 }
-            }
-        }
-        return false
-    }
 
     /// 截图里一块区域的指纹（判断列表 / 正文有没有变化）
     public static func fingerprint(_ img: CGImage, rect: CGRect, skip: CGRect? = nil) -> Int {

@@ -20,11 +20,26 @@ public struct StageGuide: Decodable, Sendable, Equatable {
 }
 /// 任务卡（知识包，docs/任务卡与知识包设计.md）：攻略整理出的事实。没有这个文件时就只用自己写的经验
 public enum QuestCards {
-    struct Step: Decodable { var `do`: String; var what: String?; var n: Int?; var from: [String]?; var `where`: [String]?; var huntAt: [String: [String]]? }
+    struct Step: Decodable { var `do`: String; var what: String?; var n: Int?; var from: [String]?; var `where`: [String]?; var huntAt: [String: [String]]?
+        /// 不用去弄：start 接任务时给的，prev 上一个任务给的
+        var got: String? }
     struct Place: Decodable { var npc: String?; var place: String? }
     struct Card: Decodable {
         var id: String, title: String, arc: String?, start: Place?, end: Place?, steps: [Step]
         var prev: [String]?
+        /// 任务线里的下一个任务
+        var next: String?
+        /// 几级才能接（OSMS level.min）；能反复做的任务
+        struct Level: Decodable { var min: Int? }
+        var level: Level?
+        var `repeat`: Bool?
+        var reward: QuestReward?
+        /// 别的条件：城镇居民等级（citizenship，town + grade）、制作技能
+        struct Also: Decodable { var type: String; var town: String?; var grade: Int? }
+        var also: [Also]?
+        /// 轮换任务（每周从一组里抽几个）
+        struct Rotation: Decodable { var group: String?; var cadence: String?; var pool_size: Int?; var select_count: Int? }
+        var rotation: Rotation?
         /// 换成经验的格式：说明是按事实拼的中文，标“攻略整理”
         var note: QuestTips.Note {
             let need = steps.filter { $0.do == "kill" || $0.do == "collect" }.compactMap(\.what)
@@ -49,6 +64,26 @@ public enum QuestCards {
         return u.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Pack.self, from: $0) }?.cards ?? []
     }()
     public static var count: Int { cards.count }
+    /// 任务卡上所有发任务、交任务的 NPC（认任务正文里的人名用）
+    public static let npcNames: Set<String> = Set(cards.flatMap { [$0.start?.npc, $0.end?.npc].compactMap { $0 } }.filter { !$0.localizedCaseInsensitiveContains("board") })
+    /// 职业任务同名（Finding the Instructor 四个职业各一张）：按自己的职业挑那张。职业 → 这个职业的转职官、教官
+    static let jobNpcs: [String: Set<String>] = [
+        "Warrior": ["Dances with Balrog", "Warrior Job Instructor"], "Magician": ["Grendel the Really Old", "Magician Job Instructor"],
+        "Bowman": ["Athena Pierce", "Bowman Job Instructor"], "Thief": ["Dark Lord", "Thief Job Instructor"]]
+    /// 同名几张时只留自己职业的（不知道职业、或都不像职业任务就原样）
+    static func forJob(_ cs: [Card], job: String? = JobName.current.flatMap(JobName.base)) -> [Card] {
+        guard cs.count > 1, let j = job, let mine = jobNpcs[j] else { return cs }
+        let all = jobNpcs.values.reduce(Set<String>()) { $0.union($1) }
+        func who(_ c: Card) -> Set<String> { Set([c.start?.npc, c.end?.npc].compactMap { $0 }) }
+        guard cs.contains(where: { !who($0).isDisjoint(with: all) }) else { return cs }
+        let keep = cs.filter { !who($0).isDisjoint(with: mine) }
+        return keep.isEmpty ? cs : keep
+    }
+    /// 经验 / 卡片的交给谁、谁发是不是自己职业的人（同名职业任务挑哪张）
+    static func jobScore(_ npcs: [String?], job: String? = JobName.current.flatMap(JobName.base)) -> Int {
+        guard let j = job, let mine = jobNpcs[j] else { return 0 }
+        return npcs.contains { $0.map(mine.contains) ?? false } ? 1 : 0
+    }
     static func card(_ id: String) -> Card? { cards.first { $0.id == id } }
     /// 同一条任务线里，以它为前置的下一张卡由谁发：只有一个人、不是告示板才算（推出来的，没核实）
     static func chainNext(_ c: Card) -> Place? {
@@ -109,16 +144,8 @@ public enum QuestTips {
     /// 经验里写过的怪（英文名）
     public static var mobNames: [String] { QuestCards.mobs.union(MobIndex.names).sorted() }
     /// 认花一两个字母的怪名、东西名（Ribber Pig）→ 经验里写过的正确写法。没写过、差太多返回 nil
-    public static func snap(_ n: String) -> String? {
-        let names = Set(fromAll.keys).union(fromAll.values).union(QuestCards.mobs).union(QuestCards.items).union(MobIndex.names)
-        if names.contains(n) { return n }
-        let k = Array(n.lowercased())
-        guard k.count >= 4 else { return nil }
-        // 短名字（Leat → Leaf）只容一个字母，长的容两个
-        let lim = k.count >= 8 ? 2 : 1
-        let near = names.filter { abs($0.count - k.count) <= lim && Fuzzy.distance(k, Array($0.lowercased()), limit: lim) <= lim }
-        return near.count == 1 ? near.first : nil
-    }
+    public static func snap(_ n: String) -> String? { targetSnap.fix(n) }
+    private static let targetSnap = NameSnap(Set(fromAll.keys).union(fromAll.values).union(QuestCards.mobs).union(QuestCards.items).union(MobIndex.names).sorted(), rule: .targets)
     public static func title(text: String, items: [String]) -> String? { match(text, items)?.title }
     /// 交任务的 NPC 在哪
     public static func town(text: String, items: [String]) -> String? { match(text, items)?.town }
@@ -144,8 +171,9 @@ public enum QuestTips {
         // 任务名出现在正文里（任务窗口、追踪框的小标题）：几张都对上时取名字最长的、再看要的东西
         let hit = l.filter { $0.keys.contains { text.localizedCaseInsensitiveContains($0) } }
         if hit.count > 1 {
+            // 同名的职业任务：自己职业的那张优先
             let best = hit.max { a, b in
-                (a.keys.map(\.count).max() ?? 0, a.need.filter(items.contains).count) < (b.keys.map(\.count).max() ?? 0, b.need.filter(items.contains).count)
+                (a.keys.map(\.count).max() ?? 0, QuestCards.jobScore([a.npc, a.from]), a.need.filter(items.contains).count) < (b.keys.map(\.count).max() ?? 0, QuestCards.jobScore([b.npc, b.from]), b.need.filter(items.contains).count)
             }
             return best
         }
