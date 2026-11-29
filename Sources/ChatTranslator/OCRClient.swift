@@ -18,12 +18,13 @@ final class OCRClient: @unchecked Sendable {
     private var runningProcess: Process?
     /// 看门狗的时限。实测（2026-11-23）：识别程序变过、缓存没了之后，系统要重新编译识别模型，单独一个约 30 秒，三个一起近 80 秒；
     /// 编到一半被杀就白编，下一个从头来——原来固定 8 秒会反复杀、永远起不来，就是“识别卡死”。
-    /// 所以没准备好之前给 5 分钟；准备好以后新起的进程 30 秒，还被杀就翻倍。
-    /// 这个进程已经认成功过：模型都装好了，再卡就是真卡住（实测有），8 秒就重开
-    private static let provenLimit: TimeInterval = 8
+    /// 所以新起的进程认成功之前都给 5 分钟（2026-11-28 起；原来准备好以后新进程只给 30 秒）。
+    /// 这个进程已经认成功过：模型都装好了，再卡就是真卡住（实测有）。原来 8 秒就强杀，11-25 到 11-28 杀了 133 次；
+    /// 强杀正在用系统识别的进程可能把系统的识别服务弄坏（2026-11-28 整个系统的识别都报 e5rtError，要重启电脑），放宽到 20 秒
+    private static let provenLimit: TimeInterval = 20
     private var proven = false
-    private static let coldLimit: TimeInterval = 300, warmLimit: TimeInterval = 30
-    private var hangLimit: TimeInterval = OCRClient.warmLimit
+    /// 还没认成功过的进程（第一次加载、可能正在编译模型）一律给 5 分钟：编到一半被杀会白编，还可能留下坏缓存（2026-11-28 缓存目录被清空过）
+    private static let coldLimit: TimeInterval = 300
     /// 识别模型准备好了没有（几个子进程共用一份缓存）。没准备好时只让一个子进程去准备，别的直接跳过，免得同时重复编译
     private static let gate = NSLock()
     private static var ready = false
@@ -31,6 +32,11 @@ final class OCRClient: @unchecked Sendable {
     private static var warmStart: Date?
     /// 准备阶段连续被系统报错几次、下次什么时候再试。每次失败系统都要白编译约 15~30 秒、占满一个核，别马上重来
     private static var coldFails = 0, retryAt = Date.distantPast
+    /// 子进程最近一次回来的系统报错原文（给日志、提示用）
+    private static var lastError: String?
+    /// 系统的识别服务本身坏了（换个测试程序、改用 CPU 都报同样的错，2026-11-28 实测），只有重启电脑或重开系统服务才好
+    static var systemBroken: Bool { gate.lock(); defer { gate.unlock() }; return lastError?.contains("e5rt") == true }
+    static let brokenHint = "系统自带的文字识别服务卡住了（不是游戏的问题，换别的程序也认不出）。请重启电脑；或者打开“终端”运行 sudo killall ANECompilerService aned（要输入开机密码），一两分钟后会自动恢复"
     /// 传给子进程的自定义词
     static var customWords: [String] = []
     /// 首次引导用：准备好没有、失败几次、等了几秒
@@ -46,7 +52,7 @@ final class OCRClient: @unchecked Sendable {
     var notice: String? {
         Self.gate.lock(); let ready = Self.ready, start = Self.warmStart, fails = Self.coldFails; Self.gate.unlock()
         if !ready {
-            if fails >= 2 { return "系统文字识别启动失败（已试 \(fails) 次）：请重启电脑，再打开本程序" }
+            if fails >= 2 { return Self.systemBroken ? Self.brokenHint + "（已试 \(fails) 次）" : "系统文字识别启动失败（已试 \(fails) 次）：请重启电脑，再打开本程序" }
             guard let t = start.map({ Date().timeIntervalSince($0) }), t > 2 else { return nil }
             return t < 120 ? "正在准备文字识别（通常半分钟到一分多钟，已等 \(Int(t)) 秒）" : "系统文字识别卡住了，还在等；很久不好就重启电脑"
         }
@@ -66,12 +72,10 @@ final class OCRClient: @unchecked Sendable {
         w.schedule(deadline: .now() + 2, repeating: 2)
         w.setEventHandler { [weak self] in
             guard let self else { return }
-            self.busyLock.lock(); let since = self.busySince; let p = self.runningProcess; let proven = self.proven; var limit = proven ? Self.provenLimit : self.hangLimit; self.busyLock.unlock()
-            Self.gate.lock(); if !Self.ready, !proven { limit = Self.coldLimit }; Self.gate.unlock()
+            self.busyLock.lock(); let since = self.busySince; let p = self.runningProcess; let proven = self.proven; let limit = proven ? Self.provenLimit : Self.coldLimit; self.busyLock.unlock()
             if let since, Date().timeIntervalSince(since) > limit, let p, p.isRunning {
                 NSLog("ChatTranslator: ocr-helper 卡住 %.0f 秒，重启", Date().timeIntervalSince(since))
                 trace(String(format: "ocr 卡住 %.0f 秒，重启子进程%@", Date().timeIntervalSince(since), proven ? "" : "（还没成功过）"))
-                if !proven { self.busyLock.lock(); self.hangLimit = min(Self.coldLimit, limit * 2); self.busyLock.unlock() }
                 // 新进程起不来：多半是缓存丢了在重新编译：回到“没准备好”，下次只放一个进去、给 5 分钟
                 Self.gate.lock(); if !proven, Self.ready { Self.ready = false; Self.warmStart = Date() }; Self.gate.unlock()
                 kill(p.processIdentifier, SIGKILL)      // 卡在系统识别里，直接结束
@@ -178,14 +182,18 @@ final class OCRClient: @unchecked Sendable {
                 // 回的是 null：系统识别报错（不是“没有字”）。连着三次就换个新进程
                 guard let out = try? JSONDecoder().decode([OCRLine].self, from: Data(line)) else {
                     errors += 1
+                    let why = (try? JSONDecoder().decode([String: String].self, from: Data(line)))?["error"]
+                    trace("ocr 系统报错：\(why ?? String(decoding: line.prefix(200), as: UTF8.self))")
                     Self.gate.lock()
+                    if let why { Self.lastError = why }
                     if !Self.ready { Self.coldFails += 1; Self.retryAt = Date(timeIntervalSinceNow: min(300, 15 * pow(2, Double(Self.coldFails - 1)))); trace("ocr 准备失败第 \(Self.coldFails) 次") }
                     Self.gate.unlock()
                     if errors >= 3 { errors = 0; stop() }
                     return nil
                 }
                 ok = true; errors = 0
-                busyLock.lock(); hangLimit = Self.warmLimit; proven = true; failingSince = nil; busyLock.unlock()
+                Self.gate.lock(); Self.lastError = nil; Self.gate.unlock()
+                busyLock.lock(); proven = true; failingSince = nil; busyLock.unlock()
                 return out
             }
             guard let chunk = fromHelper?.availableData, !chunk.isEmpty else { stop(); return nil }

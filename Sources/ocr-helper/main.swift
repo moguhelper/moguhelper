@@ -37,19 +37,18 @@ while let head = readExactly(4) {
     let len = head.withUnsafeBytes { Int(UInt32(bigEndian: $0.loadUnaligned(as: UInt32.self))) }
     guard let png = readExactly(len) else { break }
     log("got image \(len) bytes")
-    var lines: [OCRLine]? = []      // 识别出错时回 null，主程序才分得清“没有字”和“没识别成”
+    var lines: [OCRLine]? = []      // 识别出错时回 {"error": 系统报错原文}，主程序才分得清“没有字”和“没识别成”，也能记下系统到底报了什么
+    var failure: String?
     autoreleasepool {
         if let src = CGImageSourceCreateWithData(png as CFData, nil),
            let img = CGImageSourceCreateImageAtIndex(src, 0, nil) {
-            if img.width >= 600 {
-                lines = try? ChatOCR.recognizeMerged(img, primary: ocrLarge, secondary: ocrLarge2)
-            } else {
-                lines = try? ocr.recognize(img)
-            }
+            do {
+                lines = img.width >= 600 ? try ChatOCR.recognizeMerged(img, primary: ocrLarge, secondary: ocrLarge2) : try ocr.recognize(img)
+            } catch { lines = nil; failure = String(describing: error) }
         }
     }
-    log("recognized \(lines?.count ?? -1) lines")
-    let json = (try? JSONEncoder().encode(lines)) ?? Data("[]".utf8)
+    log("recognized \(lines?.count ?? -1) lines\(failure.map { " error: " + $0 } ?? "")")
+    let json = failure.flatMap { try? JSONEncoder().encode(["error": $0]) } ?? (try? JSONEncoder().encode(lines)) ?? Data("[]".utf8)
     FileHandle.standardOutput.write(json)
     FileHandle.standardOutput.write(Data("\n".utf8))
 }

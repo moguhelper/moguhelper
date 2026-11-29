@@ -258,9 +258,55 @@ public enum WalkNav {
         guard let a = ax, fx > 0.05 else { return false }
         return a / fx > w + 8
     }
+    /// 迷宫（传送点带编号）：按顺序走下一个。走到第几个：这次进图用过的最大编号；不知道就看站在哪个落脚点（10 点内）。
+    /// 全走完返回 nil（剩下的直接走过去）
+    public static func mazeNext(_ pack: MoguPack, map k: String, at p: (x: Double, y: Double), done: Int?) -> Warp? {
+        let seq = (pack.maps[k]?.warps ?? []).filter { $0.seq != nil }.sorted { $0.seq! < $1.seq! }
+        guard seq.count >= 3 else { return nil }
+        let atLanding = seq.filter { abs($0.tx - p.x) <= 10 && abs($0.ty - p.y) <= 10 }.compactMap(\.seq).max()
+        // 不知道走到第几个（刚开程序、中途进来）：迷宫里每个落脚点都挨着下一个入口，离自己最近的入口就是下一个
+        if done == nil, atLanding == nil {
+            return seq.min { abs($0.ax - p.x) + 3 * abs($0.ay - p.y) < abs($1.ax - p.x) + 3 * abs($1.ay - p.y) }
+        }
+        // 知道走到第几个：只按真的用过的算，不看靠近哪个落脚点（落脚点和下一个入口挨着，走动时会来回跳，2026-11-28）
+        let n = done ?? atLanding ?? 0
+        // 站在更靠后的传送点上：就按它（跳过一个也是往前走；用户站在 t006 上箭头还指 t005）
+        if let here = seq.first(where: { $0.seq! > n && abs($0.ax - p.x) <= 5 && abs($0.ay - p.y) <= 5 }) { return here }
+        return seq.first { $0.seq! > n }
+    }
+
+    /// 图内传送怎么走（Dijkstra）：节点 = 自己、每个传送的落脚点；从一个点走到传送点入口按 ↑ 到它的落脚点，或者直接走到目标。
+    /// 走的代价按“横着走 1、往上 6、往下 2”估（没有平台、梯子资料，往上最难）；自己走通过的那一步（warpPaths）只算 5。陷阱不走。
+    /// 直接走比绕传送点便宜，或差不到两成，就不绕：返回 nil。返回的是第一步要去的传送点
+    public static func warpPlan(_ pack: MoguPack, map k: String, at p: (x: Double, y: Double), to t: (x: Double, y: Double)) -> Warp? {
+        let ws = (pack.maps[k]?.warps ?? []).filter { $0.trap != true }
+        guard !ws.isEmpty else { return nil }
+        let learned = Set(pack.maps[k]?.warpPaths ?? [])
+        func walk(_ a: (x: Double, y: Double), _ b: (x: Double, y: Double)) -> Double { abs(a.x - b.x) + (b.y < a.y ? 6 : 2) * abs(a.y - b.y) }
+        // 节点 0 = 自己，i+1 = 第 i 个传送的落脚点
+        let n = ws.count + 1
+        var dist = [Double](repeating: .infinity, count: n), first = [Int?](repeating: nil, count: n), done = [Bool](repeating: false, count: n)
+        dist[0] = 0
+        var best = walk(p, t), bestFirst: Int? = nil
+        let direct = best
+        for _ in 0..<n {
+            guard let u = (0..<n).filter({ !done[$0] && dist[$0].isFinite }).min(by: { dist[$0] < dist[$1] }) else { break }
+            done[u] = true
+            let here = u == 0 ? p : (ws[u - 1].tx, ws[u - 1].ty), hereId = u == 0 ? "起点" : ws[u - 1].landing
+            let toT = dist[u] + walk(here, t)
+            if toT < best { best = toT; bestFirst = first[u] }
+            for (i, w) in ws.enumerated() {
+                let c = learned.contains(hereId + ">" + w.id) ? 5 : walk(here, (w.ax, w.ay)) + 3
+                if dist[u] + c < dist[i + 1] { dist[i + 1] = dist[u] + c; first[i + 1] = u == 0 ? i : first[u] }
+            }
+        }
+        guard let f = bestFirst, best < direct * 0.8 else { return nil }
+        return ws[f]
+    }
+
     /// 现在往哪走。me：自己在小地图画面里的左右位置
     /// viewW：小地图窗口里画面有多宽（点）。图比它宽时小地图会跟着人滚动，画面里的左右比例不是整张图的
-    public static func hint(_ pack: MoguPack, from: String, goal g: Goal, me: Double?, at: (x: Double?, y: Double?)? = nil, viewW: Double? = nil) -> NavHint? {
+    public static func hint(_ pack: MoguPack, from: String, goal g: Goal, me: Double?, at: (x: Double?, y: Double?)? = nil, viewW: Double? = nil, mazeDone: Int? = nil) -> NavHint? {
         func arrow(_ fx: Double, _ ax: Double?, _ ay: Double?, _ what: String, _ here: String, door: Bool = false) -> NavHint {
             // 整张图里的位置都知道：1 点 = 游戏里 16 点，大图滚动也准
             var abs2 = ax.flatMap { a in at?.x.map { a - $0 } }
@@ -294,16 +340,29 @@ public enum WalkNav {
             let dir: NavHint.Dir = v.isEmpty ? (d < 0 ? .left : .right) : v == "上" ? (d < 0 ? .upLeft : .upRight) : (d < 0 ? .downLeft : .downRight)
             return NavHint(dir: dir, text: "往\(d < 0 ? "左" : "右")\(v)，\(what)\(level)")
         }
+        // 图内传送（迷宫、跳跳图）：走过去比按传送点难得多时，先带去该按 ↑ 的传送点
+        func viaWarp(_ tx: Double, _ ty: Double) -> NavHint? {
+            guard let x = at?.x, let y = at?.y, let w = mazeNext(pack, map: from, at: (x, y), done: mazeDone) ?? warpPlan(pack, map: from, at: (x, y), to: (tx, ty)) else { return nil }
+            let W = pack.width(from) ?? max(w.ax + 10, 100)
+            return arrow(min(1, max(0, w.ax / W)), w.ax, w.ay, "走到传送点按 ↑", "按 ↑ 传送", door: true)
+        }
+        // 站在陷阱传送点上：红叉（用户 2026-11-28 嫌一长串字傻）
+        func trapNote(_ h: NavHint) -> NavHint {
+            guard let x = at?.x, let y = at?.y, (pack.maps[from]?.warps ?? []).contains(where: { $0.trap == true && abs($0.ax - x) <= 5 && abs($0.ay - y) <= 5 }) else { return h }
+            return NavHint(dir: .trap, text: "别按 ↑ 陷阱")
+        }
         if from == g.map {
+            if let tx = g.ax, let ty = g.ay, let h = viaWarp(tx, ty) { return trapNote(h) }
             guard let x = g.fx else {
                 // 目的地没走过：带到它前面的图，再找门
                 if let n = g.next { return NavHint(dir: .none, text: "在这张图找去 \(n) 的门") }
                 return NavHint(dir: .here, text: "到了，就在这张图")
             }
-            return arrow(x, g.ax, g.ay, g.label.components(separatedBy: "（")[0], "就在这一带")
+            return trapNote(arrow(x, g.ax, g.ay, g.label.components(separatedBy: "（")[0], "就在这一带"))
         }
         guard let r = pack.route(from: from, to: g.map), let s = r.first, let m = pack.maps[s.to] else { return nil }
         let left = r.count > 1 ? "（还有 \(r.count) 张图）" : ""
+        if let e = pack.maps[from]?.exits.first(where: { $0.to == s.to }), let ax = e.ax, let ay = e.ay, let h = viaWarp(ax, ay) { return trapNote(h) }
         if let e = pack.maps[from]?.exits.first(where: { $0.to == s.to }) { return arrow(e.fx, e.ax, e.ay, "进门去 \(m.name)\(left)", "按 ↑ 去 \(m.name)\(left)", door: true) }
         if let x = m.exits.first(where: { $0.to == from })?.lx { return arrow(x, nil, nil, "回 \(m.name) 的门（推测）\(left)", "门应该在这一带，按 ↑ 试试") }
         return NavHint(dir: .none, text: "找去 \(m.name) 的门（位置没记下）")

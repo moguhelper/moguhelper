@@ -23,8 +23,18 @@ final class MapCollectModel: ObservableObject {
     }
 
     /// 导入资料里的图（认花的标题按它纠正）
+    /// 迷宫这次进图走到第几个
+    func mazeDone(for k: String, pack: MoguPack) -> Int? {
+        if let d = collector.mazeDone, d.k == k { return d.seq }
+        // 没用过传送点：按现在站的地方推一次，记住
+        guard let x = spot?.x, let y = spot?.y, let w = WalkNav.mazeNext(pack, map: k, at: (x, y), done: nil), let n = w.seq else { return nil }
+        collector.guessMaze(k, done: n - 1)
+        trace("collect: 迷宫推断走到第 \(n - 1) 个，下一个去 \(w.id)")
+        return n - 1
+    }
     /// 资料里看得见的门的整图位置（和带路用的同一套坐标）
-    func setDoors(_ d: @autoclosure () -> [String: [CGPoint]], npcs n: @autoclosure () -> [String: [CGPoint]]) {
+    func setDoors(_ d: @autoclosure () -> [String: [CGPoint]], npcs n: @autoclosure () -> [String: [CGPoint]], warps wp: @autoclosure () -> [String: [Warp]] = [:]) {
+        if collector.warpSpots.isEmpty { let v = wp(); if !v.isEmpty { collector.warpSpots = v; trace("collect: 资料里有图内传送点的图 \(v.count) 张") } }
         if collector.doorSpots.isEmpty { let v = d(); if !v.isEmpty { collector.doorSpots = v; trace("collect: 资料里有门位置的图 \(v.count) 张（蓝圈对门定位）") } }
         if collector.npcSpots.isEmpty { let v = n(); if !v.isEmpty { collector.npcSpots = v; trace("collect: 资料里有 NPC 位置的图 \(v.count) 张（绿点对 NPC 定位）") } }
     }
@@ -245,6 +255,12 @@ final class MapCollectModel: ObservableObject {
         }
         if let m = s.me, s.view.width > 0, !collector.needsTitle(s) { meFx = Double(m.x / s.view.width); viewW = Double(s.view.width); meAt = now } else if now.timeIntervalSince(meAt) > 3 { meFx = nil }
         current = collector.current; onMe?()
+        if let u = collector.warpUsed {
+            collector.warpUsed = nil
+            trace("collect: 用了图内传送 \(u.k) \(u.path)\(u.trap ? "（陷阱，回起点）" : "")")
+            maps = collector.maps
+            if let d = try? JSONEncoder().encode(maps) { try? d.write(to: url, options: .atomic) }
+        }
         if let a = collector.anchored { let l = "\(a.k) \(Int(a.dx)),\(Int(a.dy))"; if l != anchorLog { anchorLog = l; trace("collect: 蓝圈绿点对上 \(a.k) 画面偏移 \(l)（看到 \(a.n) 个参照）") } }
         if fed {
             maps = collector.maps; current = collector.current

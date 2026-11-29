@@ -69,6 +69,8 @@ public struct MoguPack: Codable, Sendable, Equatable {
             if let t = x.town, maps[t] == nil || t == k { x.town = nil }
             x.exits = Array(m.exits.filter { $0.door && $0.to != k && maps[$0.to] != nil && unit($0.fx) && unit($0.fy) && ($0.lx.map(unit) ?? true) }.prefix(40))
             for i in x.exits.indices { x.exits[i].n = min(999, max(1, x.exits[i].n)); if let v = x.exits[i].ax, !far(v) { x.exits[i].ax = nil }; if let v = x.exits[i].ay, !far(v) { x.exits[i].ay = nil } }
+            x.warps = m.warps.map { Array($0.filter { [$0.ax, $0.ay, $0.tx, $0.ty].allSatisfy(far) }.prefix(60)) }.flatMap { $0.isEmpty ? nil : $0 }
+            x.warpPaths = m.warpPaths.map { Array($0.filter { Self.ok($0, 40) }.prefix(60)) }
             p.maps[k] = x
         }
         let have = Set(p.maps.keys)
@@ -107,6 +109,8 @@ public struct MoguPack: Codable, Sendable, Equatable {
                 if o.maps[k]!.h == nil { o.maps[k]!.h = m.h }
                 if o.maps[k]!.w == nil { o.maps[k]!.w = m.w; o.maps[k]!.mh = m.mh }
                 if o.maps[k]!.town == nil { o.maps[k]!.town = m.town }
+                if o.maps[k]!.warps == nil { o.maps[k]!.warps = m.warps }
+                if let p = m.warpPaths { o.maps[k]!.warpPaths = Array(Set((o.maps[k]!.warpPaths ?? []) + p)).sorted() }
                 if o.maps[k]!.isTown == nil { o.maps[k]!.isTown = m.isTown; o.maps[k]!.cap = m.cap; o.maps[k]!.rate = m.rate }
                 // 门在整张图里的位置以资料为准（资料是客户端数据，准；自己记的是按滚动推的，2026-11-27 Perion 高度推错过）
                 for i in o.maps[k]!.exits.indices {
@@ -193,13 +197,17 @@ public struct MoguPack: Codable, Sendable, Equatable {
             let hk = maps[k]!.h
             var next: [(String, String)] = maps[k]!.exits.sorted { $0.to < $1.to }.map { ($0.to, "走\(Self.side($0.fx, ay: $0.ay, h: hk))的\($0.hid == true ? "隐藏门（站上去按 ↑）" : "门")") }
             next += (back[k] ?? []).sorted().map { b in (b, maps[b]!.exits.first { $0.to == k }?.lx.map { "走\(Self.side($0))的门（推测，来的时候走过）" } ?? "原路返回的门（推测）") }
-            for (n, t) in next where seen.insert(n).inserted { prev[n] = (k, t); queue.append(n) }
+            // 自由市场不是近路：出口只会把人送回进来时的那个村子，自己记的门却会连到好几个村子（2026-11-28 用户在射手村被带进带出）。
+            // 目的地不在自由市场里，就不往里走
+            for (n, t) in next where !(Self.isMarket(n) && !Self.isMarket(k) && !Self.isMarket(to)) && seen.insert(n).inserted { prev[n] = (k, t); queue.append(n) }
         }
         guard prev[to] != nil else { return nil }
         var out: [Step] = [], k = to
         while k != from { let p = prev[k]!; out.append(Step(text: "\(p.text) → \(maps[k]!.name)", to: k)); k = p.from }
         return out.reversed()
     }
+    /// 自由市场（入口和 1~20 号房间）：图 key 是 “hiddenstreet|freemarket…”
+    public static func isMarket(_ k: String) -> Bool { k.hasPrefix("hiddenstreet|freemarket") }
     public static func side(_ f: Double) -> String { f < 0.15 ? "最左边" : f < 0.4 ? "左边" : f < 0.6 ? "中间" : f < 0.85 ? "右边" : "最右边" }
     /// 高的图（超过一屏半）再说上层、中层、下层
     public static func side(_ f: Double, ay: Double?, h: Double?) -> String {

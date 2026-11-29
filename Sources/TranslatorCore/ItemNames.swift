@@ -20,6 +20,8 @@ public enum ItemNames {
     struct Scroll: Decodable { var rate: Int; var inc: [String: Int]? }
     private struct I: Decodable {
         var en: String; var k: String?; var p: Int?
+        /// OSMS 物品编号（运行时按需下载图标用）
+        var id: Int?
         var lv: Int?; var req: [String: Int]?; var cls: [String]?; var inc: [String: Int]?
         var slots: Int?; var spd: Int?; var wt: String?; var scroll: Scroll?; var q: Bool?; var untradable: Bool?
     }
@@ -36,6 +38,15 @@ public enum ItemNames {
     /// 卖给 NPC 商店一个多少钱（知识包，OSMS 客户端数据；和玩家在商店读到的核对过）。自己在商店读到的价钱优先，这个只补没读到的
     public static func sell(_ en: String) -> Int? { prices[key(en)] }
     private static let byKey: [String: I] = { var m: [String: I] = [:]; for i in table { m[key(i.en)] = m[key(i.en)] ?? i }; return m }()
+    /// OSMS 物品编号：名字一样的直接给；捡东西提示里被截断（“Beige Plain Ro..”）、认错一个字母的，名单里只有一个对得上才给
+    public static func id(_ en: String) -> Int? {
+        if let i = byKey[key(en)]?.id { return i }
+        return ItemDB.same(en, in: all).flatMap { byKey[key($0)]?.id }
+    }
+    /// 图标地址（OSMS 公开图片，图片版权归 Nexon，只下到玩家本机，不进包、不上传）
+    public static func iconURL(_ en: String) -> URL? {
+        id(en).map { URL(string: String(format: "https://osmsdataexplorer.com/data/current/images/items/%08d.png", $0))! }
+    }
     /// 能用的职业（英文，OSMS 写法 Warrior/Magician/Bowman/Thief/Pirate）；nil = 不限或不知道
     public static func classes(_ en: String) -> [String]? { byKey[key(en)]?.cls }
     /// 需求等级

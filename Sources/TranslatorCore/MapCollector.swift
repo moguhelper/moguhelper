@@ -30,6 +30,16 @@ public struct WalkedExit: Codable, Sendable, Equatable {
     public var hid: Bool? = nil
     public init(to: String, door: Bool, fx: Double, fy: Double, n: Int, half: Bool? = nil, lx: Double? = nil) { self.to = to; self.door = door; self.fx = fx; self.fy = fy; self.n = n; self.half = half; self.lx = lx }
 }
+public struct Warp: Codable, Sendable, Equatable {
+    public var ax: Double, ay: Double, tx: Double, ty: Double
+    public var trap: Bool? = nil
+    /// 迷宫里第几个（OSMS 传送点名字 t001、t002…）：按顺序走
+    public var seq: Int? = nil
+    public init(ax: Double, ay: Double, tx: Double, ty: Double, trap: Bool? = nil, seq: Int? = nil) { self.ax = ax; self.ay = ay; self.tx = tx; self.ty = ty; self.trap = trap; self.seq = seq }
+    /// 传送点的名字（按入口坐标）；落脚点的名字按落点坐标
+    public var id: String { "\(Int(ax.rounded())),\(Int(ay.rounded()))" }
+    public var landing: String { "\(Int(tx.rounded())),\(Int(ty.rounded()))" }
+}
 public struct WalkedMap: Codable, Sendable, Equatable {
     public var street: String, name: String
     /// 同时看到过最多几个蓝圈（大图滚动时看不全，是“至少”）
@@ -41,6 +51,10 @@ public struct WalkedMap: Codable, Sendable, Equatable {
     public var h: Double? = nil, town: String? = nil
     /// 整张小地图的宽、高（点，知识包量的小地图图片尺寸）。旧版没有
     public var w: Double? = nil, mh: Double? = nil
+    /// 图内传送点（知识包带的，OSMS）：站在 (ax, ay) 按 ↑ 传到 (tx, ty)；trap = 迷宫里按错送回起点的
+    public var warps: [Warp]? = nil
+    /// 自己走通过的图内传送顺序：“起点>传送点”“落脚点>传送点”（Warp.id），带路优先走这些
+    public var warpPaths: [String]? = nil
     /// 攻略资料里才有：是不是城镇、这张图最多同时刷几只怪、刷怪快慢（OSMS mob_capacity / mob_rate）
     public var isTown: Bool? = nil, cap: Int? = nil, rate: Double? = nil
     /// 走通的门：同一目标图算一个
@@ -115,6 +129,30 @@ public final class MapCollector {
     public var doorSpots: [String: [CGPoint]] = [:]
     /// 资料里每张图 NPC 的整图位置（小地图上的绿点）
     public var npcSpots: [String: [CGPoint]] = [:]
+    /// 图内传送点（知识包）：认出自己用了哪个（位置一下跳到落脚点），记进 warpPaths
+    public var warpSpots: [String: [Warp]] = [:]
+    private var lastSpot: (k: String, x: Double, y: Double, t: Date)?
+    private var lastLanding: (k: String, id: String)?
+    /// 刚用了哪个传送点（日志、存盘用），用过就清
+    public var warpUsed: (k: String, id: String, path: String, trap: Bool)?
+    /// 这次进图后迷宫走到第几个了（用过的最大编号；踩了陷阱回起点清掉）
+    public private(set) var mazeDone: (k: String, seq: Int)?
+    /// 不知道走到第几个时推一次就记住（别跟着脚步来回换目标，2026-11-28 用户走动时箭头左、下、右下来回跳），用了传送点再按真的改
+    public func guessMaze(_ k: String, done n: Int) { if mazeDone?.k != k || mazeDone == nil { mazeDone = (k, n) } }
+    private func noteWarp(_ k: String, _ r: (x: Double?, y: Double?)?) {
+        guard let x = r?.x, let y = r?.y else { return }
+        defer { lastSpot = (k, x, y, Date()) }
+        guard let l = lastSpot, l.k == k, Date().timeIntervalSince(l.t) < 2.5, hypot(x - l.x, y - l.y) > 20,
+              let w = (warpSpots[k] ?? []).first(where: { abs($0.ax - l.x) <= 8 && abs($0.ay - l.y) <= 8 && abs($0.tx - x) <= 10 && abs($0.ty - y) <= 10 }) else { return }
+        let path = (lastLanding?.k == k ? lastLanding!.id : "起点") + ">" + w.id
+        if w.trap != true {
+            var p = maps[k]?.warpPaths ?? []
+            if !p.contains(path) { p.append(path); maps[k]?.warpPaths = Array(p.suffix(60)) }
+            lastLanding = (k, w.landing)
+            if let n = w.seq { mazeDone = (k, n) }
+        } else { lastLanding = nil; mazeDone = nil }
+        warpUsed = (k, w.id, path, w.trap == true)
+    }
     /// 最近一次用蓝圈对上的（日志用）
     public private(set) var anchored: (k: String, dx: Double, dy: Double, n: Int)?
 
@@ -158,6 +196,7 @@ public final class MapCollector {
         }
         // 黄点这一下没看到：滚动照样记着，位置用上一次的会错，先空着
         spot = r
+        noteWarp(k, r)
         // 只用资料推的、还没自己走出来：不存（存下的要是两头走过算出来的）
         if let v = track!.x.spare, hintSx?.k != k || abs(hintSx!.v - v) > 0.01, maps[k]?.sx.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sx = v; learnedSx = (k, v, hintSx?.k == k ? hintSx?.v : nil) }
         if let v = track!.y.spare, hintSy?.k != k || abs(hintSy!.v - v) > 0.01, maps[k]?.sy.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sy = v }
@@ -297,7 +336,7 @@ public final class MapCollector {
         if maps[k] == nil { maps[k] = WalkedMap(street: street, name: name) }
         guard k != current else { return false }
         finishEdge()
-        current = k; recent = []; entering = []; edge = nil; track = nil; spot = nil
+        current = k; recent = []; entering = []; edge = nil; track = nil; spot = nil; mazeDone = nil; lastLanding = nil
         return true
     }
     /// 街道名比较用的写法（大小写、空格、认错的 l/1 不管）

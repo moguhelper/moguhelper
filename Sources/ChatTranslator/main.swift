@@ -43,7 +43,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var knownWords: Set<String> = []
     private let ocrClient = OCRClient()      // 聊天框识别（子进程）
     private let expMonitor = ExpMonitor()
-    private let hoverClient = OCRClient(idleStop: 90)   // 物品说明框、任务窗口、小地图识别（另一个子进程，互不等待；空闲 90 秒自动释放）
+    private let hoverClient = OCRClient(idleStop: 1800)   // 物品说明框、任务窗口、小地图识别（另一个子进程，互不等待；空闲 30 分钟才释放：每次重开都要重新加载识别模型，开关太勤容易碰上系统识别服务出问题）
 
     private let side = SidePanel()
     private let selector = RegionSelector()
@@ -362,7 +362,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         }), npcs: (ref.npcs ?? [:]).compactMapValues { d in
             let v = d.values.compactMap { $0.count == 3 ? CGPoint(x: $0[1], y: $0[2]) : nil }
             return v.isEmpty ? nil : v
-        })
+        }, warps: ref.maps.compactMapValues { $0.warps })
         guard let g = nav.walkGoal else { nav.setWalk(shortcut: nil); return }
         let cab = mapCollect.current.flatMap { WalkNav.shortcut(p, from: $0, to: g.map) }
         if cab != nav.shortcut { trace("nav: 出租车 \(cab ?? "不用")") }
@@ -376,7 +376,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             goal.ax = s.x; goal.ay = s.y; goal.fx = min(1, max(0, s.x / w))
         }
         let h = tag.map { WalkNav.screenHint(who!, dx: $0.dx, dy: $0.dy) }
-            ?? mapCollect.current.flatMap { WalkNav.hint(p, from: $0, goal: goal, me: mapCollect.meFx, at: mapCollect.spot, viewW: mapCollect.viewW) }
+            ?? mapCollect.current.flatMap { WalkNav.hint(p, from: $0, goal: goal, me: mapCollect.meFx, at: mapCollect.spot, viewW: mapCollect.viewW, mazeDone: mapCollect.mazeDone(for: $0, pack: p)) }
             ?? NavHint(dir: .none, text: mapCollect.current == nil ? "还不知道你在哪，把小地图展开" : "走过的门还连不到那里")
         // 带路日志（公开版这条路自己的位置）：方向、话、画面里的名牌、整图位置、画面比例
         let line = "\(h.dir) \(h.text)｜名牌 \(tag.map { "\(Int($0.dx)),\(Int($0.dy))" } ?? "无")｜整图 \(mapCollect.spot.map { "\($0.x.map { String(Int($0)) } ?? "?"),\($0.y.map { String(Int($0)) } ?? "?")" } ?? "无")｜画面 \(mapCollect.meFx.map { String(format: "%.2f", $0) } ?? "无")/\(Int(mapCollect.viewW))"

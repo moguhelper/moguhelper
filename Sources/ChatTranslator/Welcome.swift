@@ -43,7 +43,7 @@ struct WelcomeView: View {
             }
             step(2, "准备文字识别", ocr.ready) {
                 if ocr.ready { Text("准备好了。") }
-                else if ocr.fails >= 2 { Text("系统文字识别启动失败（已试 \(ocr.fails) 次）。请重启电脑，再打开本程序。") }
+                else if ocr.fails >= 2 { Text(OCRClient.systemBroken ? OCRClient.brokenHint + "。" : "系统文字识别启动失败（已试 \(ocr.fails) 次）。请重启电脑，再打开本程序。") }
                 else {
                     Text("首次使用，系统要准备文字识别模型，通常半分钟到一分多钟。请不要退出，退出了要重新等。")
                     HStack { ProgressView().controlSize(.small); Text("已等 \(ocr.seconds) 秒").foregroundStyle(.secondary) }

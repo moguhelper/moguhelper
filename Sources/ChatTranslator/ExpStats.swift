@@ -65,12 +65,12 @@ final class ExpMonitor: ObservableObject {
     let model = ExpModel()
     private var tracker = ExpTracker()
     /// 统计专用的识别子进程：不和物品说明框、任务窗口抢（抢不到那一次就白读了）
-    let client = OCRClient(idleStop: 90, wait: 1.5)
+    let client = OCRClient(idleStop: 1800, wait: 1.5)
     /// 背包金币框在窗口里的位置（点）。知道了就只认那一小条，又快又省
     private var bagBox: CGRect?
     private var lastBagScan = Date.distantPast
     private var busy = false
-    private var misses = 0
+    private var misses = 0, glyphMiss = 0, glyphOnly = 0
     private var reads = 0
     private var mesoTracker = MesoTracker()
     private var mesoBusy = false
@@ -578,8 +578,14 @@ final class ExpMonitor: ObservableObject {
         // 状态栏是中间 800 点那段：窗口更宽时只截它，整条太宽会漏认右半边
         let barW = min(800, win.width)
         let strip = CGRect(x: ((win.width - barW) / 2).rounded(), y: max(0, win.height - 50), width: barW, height: 50)
-        guard let img = await withTimeout(3, { await locator.capture(g, rect: strip) }),
-              let lines = await withTimeout(5, { client.recognize(img) }) else { return }
+        guard let img = await withTimeout(3, { await locator.capture(g, rect: strip) }) else { return }
+        // 数字（经验、等级）按字形读，不靠系统识别：系统识别坏了也照常统计（2026-11-28 系统识别服务卡死过）。
+        // 系统识别只用来认角色名那行旁边的职业、以及字形没读到时兜底
+        let bar = await Task.detached(operation: { BarDigits.read(img, scale: max(1, img.height / 50)) }).value
+        let glyphExp = BarDigits.expText(bar)
+        let ocr = await withTimeout(5, { client.recognize(img) })
+        let lines = ocr ?? []
+        guard ocr != nil || glyphExp != nil else { return }
         let text = lines.sorted { $0.minX < $1.minX }.map(\.text).joined(separator: " ")
         let now = Date()
         // 角色名：换角色自动切到那个角色的记录；正在核对是不是换了人的时候先不记
@@ -603,10 +609,17 @@ final class ExpMonitor: ObservableObject {
             if j == jobSeen { model.job = j; JobName.current = j }
             jobSeen = j
         }
-        let cands = ExpReading.candidates(text)
-        guard !cands.isEmpty else { misses += 1; if misses % 10 == 1 { trace("exp: 没读到经验「\(text)」") }; return }
+        // 字形读到的一点不差，排第一；系统识别的几种拆法排后面（字形没读到时用）
+        let fromOCR = ExpReading.candidates(text), fromGlyph = glyphExp.map(ExpReading.candidates) ?? []
+        let cands = fromGlyph.prefix(1) + fromOCR.filter { !fromGlyph.prefix(1).contains($0) }
+        if fromGlyph.first != fromOCR.first, (fromGlyph.isEmpty || ocr != nil) {
+            glyphMiss += 1
+            if glyphMiss % 20 == 1 { trace("exp: 字形和系统识别不一样（第 \(glyphMiss) 次）：字形「\(bar.map(\.text).joined(separator: " "))」 识别「\(text.suffix(40))」") }
+        }
+        if ocr == nil, let e = glyphExp { glyphOnly += 1; if glyphOnly % 20 == 1 { trace("exp: 系统识别没回来，只用字形读「\(e)」（第 \(glyphOnly) 次）") } }
+        guard !cands.isEmpty else { misses += 1; if misses % 10 == 1 { trace("exp: 没读到经验「\(text)」 字形「\(bar.map(\.text).joined(separator: " "))」") }; return }
         let before = tracker.lastTime
-        let ev = tracker.feed(cands, at: now)
+        let ev = tracker.feed(Array(cands), at: now)
         if case .gain(let v) = ev, let pt = before, now.timeIntervalSince(pt) > 60 { model.store.recordSpan(v, from: pt, to: now) }
         else { model.store.record(ev, at: now) }
         if case .levelUp = ev, let l = model.level { model.level = l + 1 }
@@ -1384,7 +1397,41 @@ final class IconStore: ObservableObject {
     }
     func png(_ name: String) -> Data? { grabbed[Self.file(name)] ?? fromBag[Self.file(name)]
         // 名字被截断、认错一个字母的，对一对取过的
-        ?? ItemDB.same(Self.file(name), in: Array(Set(grabbed.keys).union(fromBag.keys))).flatMap { grabbed[$0] ?? fromBag[$0] } }
+        ?? ItemDB.same(Self.file(name), in: Array(Set(grabbed.keys).union(fromBag.keys))).flatMap { grabbed[$0] ?? fromBag[$0] }
+        // 自己画面上没取到：用 OSMS 的图标（按需下载到本机 图标/osms/，用户 2026-11-28 同意；不进包、不上传）
+        ?? osmsIcon(name) }
+
+    // MARK: OSMS 图标（按需下载）
+    private let osmsDir = ExpMonitor.base.appendingPathComponent("图标/osms")
+    private var osmsCache: [Int: Data] = [:], osmsAsked: Set<Int> = [], osmsFails = 0
+    private func osmsIcon(_ name: String) -> Data? {
+        guard let id = ItemNames.id(name) else { return nil }
+        if let d = osmsCache[id] { return d }
+        let f = osmsDir.appendingPathComponent("\(id).png")
+        if let d = try? Data(contentsOf: f) { osmsCache[id] = d; return d }
+        // 每个编号这次运行只要一次；连着失败 5 次（没网、网站变了）就不再要
+        guard !osmsAsked.contains(id), osmsFails < 5, let u = ItemNames.iconURL(name) else { return nil }
+        osmsAsked.insert(id)
+        let dir = osmsDir
+        Task.detached(priority: .utility) {
+            var req = URLRequest(url: u, timeoutInterval: 15)
+            req.setValue("MoguHelper", forHTTPHeaderField: "User-Agent")
+            let got = try? await URLSession.shared.data(for: req)
+            // 只收小 PNG（文件头 89 50 4E 47、64 KB 以内）
+            guard let (d, r) = got, (r as? HTTPURLResponse)?.statusCode == 200, d.count < 65_536, d.starts(with: [0x89, 0x50, 0x4E, 0x47]) else {
+                await MainActor.run { IconStore.shared.osmsFails += 1; trace("icon: OSMS 图标没下到 \(id) \(name)") }
+                return
+            }
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try? d.write(to: dir.appendingPathComponent("\(id).png"), options: .atomic)
+            await MainActor.run {
+                let s = IconStore.shared
+                s.osmsCache[id] = d; s.osmsFails = 0; ItemIconView.cache[name] = nil; s.version += 1
+                trace("icon: 下载了 OSMS 图标 \(id) \(name)")
+            }
+        }
+        return nil
+    }
     /// 取到的图标的颜色，算法和快捷栏、商店里一样（右上那块鲜艳的颜色平均）
     private func remove(_ k: String) {
         grabbed[k] = nil; fromBag[k] = nil; ItemIconView.cache[k] = nil

@@ -742,7 +742,7 @@ struct NavArrowView: View {
     }
     private func icon(_ d: NavHint.Dir) -> String? {
         switch d {
-        case .left: "arrow.left"; case .right: "arrow.right"; case .up: "arrow.up"; case .down: "arrow.down"; case .upLeft: "arrow.up.left"; case .upRight: "arrow.up.right"; case .downLeft: "arrow.down.left"; case .downRight: "arrow.down.right"; case .here: "checkmark"; case .none: nil
+        case .left: "arrow.left"; case .right: "arrow.right"; case .up: "arrow.up"; case .down: "arrow.down"; case .upLeft: "arrow.up.left"; case .upRight: "arrow.up.right"; case .downLeft: "arrow.down.left"; case .downRight: "arrow.down.right"; case .here: "checkmark"; case .trap: "xmark.circle.fill"; case .none: nil
         }
     }
 }
@@ -755,11 +755,11 @@ private struct MovingArrow: View {
         case .up: CGSize(width: 0, height: -3); case .down: CGSize(width: 0, height: 3)
         case .upLeft: CGSize(width: -3, height: -3); case .upRight: CGSize(width: 3, height: -3)
         case .downLeft: CGSize(width: -3, height: 3); case .downRight: CGSize(width: 3, height: 3)
-        case .here, .none: .zero
+        case .here, .none, .trap: .zero
         }
     }
     var body: some View {
-        Image(systemName: icon).font(.system(size: 24, weight: .black)).foregroundStyle(Color(nsColor: Maple.rgb(255, 210, 60)))
+        Image(systemName: icon).font(.system(size: 24, weight: .black)).foregroundStyle(dir == .trap ? Color(nsColor: Maple.rgb(235, 50, 40)) : Color(nsColor: Maple.rgb(255, 210, 60)))
             .shadow(color: .black, radius: 0, x: 1, y: 1)
             .offset(x: on ? move.width : 0, y: on ? move.height : 0)
             .onAppear { withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { on = true } }

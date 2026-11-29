@@ -218,7 +218,9 @@ public enum MiniMap {
 
 /// 箭头该指哪、写什么
 public struct NavHint: Sendable, Equatable {
-    public enum Dir: Sendable { case left, right, up, down, upLeft, upRight, downLeft, downRight, here, none }
+    public enum Dir: Sendable { case left, right, up, down, upLeft, upRight, downLeft, downRight, here, none
+        /// 陷阱：红叉
+        case trap }
     public var dir: Dir
     public var text: String
     public init(dir: Dir, text: String) { self.dir = dir; self.text = text }
