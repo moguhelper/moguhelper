@@ -59,6 +59,8 @@ final class SidePanel: NSObject {
     }
     let statusLabel = NSTextField(wrappingLabelWithString: "正在寻找游戏窗口…")
     let selectButton = MapleButton(title: "框选聊天区域", target: nil, action: nil)
+    /// 精准翻译（DeepSeek，用户自己填密钥）：开着时写“精准翻译 ✓”
+    let cloudButton = MapleButton(title: "精准翻译", target: nil, action: nil)
     /// 切换：聊天 / 店铺聊天
     private let shopButton = MapleButton(title: "店铺聊天", target: nil, action: nil)
     private var shopOn = false, chatEntries: [Entry] = [], shopEntries: [Entry] = [], statusText = "", statusOK = true
@@ -66,6 +68,7 @@ final class SidePanel: NSObject {
         shopOn.toggle(); pinned = true
         shopButton.title = shopOn ? "回到聊天" : "店铺聊天"
         selectButton.isHidden = shopOn || chatCard.isHidden
+        cloudButton.isHidden = shopOn || chatCard.isHidden
         setStatus(statusText, ok: statusOK)
         rerender()
     }
@@ -115,7 +118,8 @@ final class SidePanel: NSObject {
         title.font = .systemFont(ofSize: 11, weight: .bold); title.textColor = .white
         chatCard.translatesAutoresizingMaskIntoConstraints = false; root.addSubview(chatCard)
         shopButton.isBordered = false; shopButton.target = self; shopButton.action = #selector(toggleShop)
-        for v in [header, scroll, title, statusLabel, selectButton, shopButton] as [NSView] {
+        cloudButton.isBordered = false
+        for v in [header, scroll, title, statusLabel, selectButton, shopButton, cloudButton] as [NSView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(v)
         }
@@ -132,6 +136,8 @@ final class SidePanel: NSObject {
             title.leadingAnchor.constraint(equalTo: chatCard.leadingAnchor, constant: 10),
             selectButton.centerYAnchor.constraint(equalTo: title.centerYAnchor),
             selectButton.trailingAnchor.constraint(equalTo: shopButton.leadingAnchor, constant: -6),
+            cloudButton.centerYAnchor.constraint(equalTo: title.centerYAnchor),
+            cloudButton.trailingAnchor.constraint(equalTo: selectButton.leadingAnchor, constant: -6),
             shopButton.centerYAnchor.constraint(equalTo: title.centerYAnchor),
             shopButton.trailingAnchor.constraint(equalTo: chatCard.trailingAnchor, constant: -8),
             statusLabel.topAnchor.constraint(equalTo: chatCard.topAnchor, constant: MapleCardView.strip + 4),
@@ -147,7 +153,7 @@ final class SidePanel: NSObject {
         scrollBelowStatus.isActive = true
         chatTitle.lineBreakMode = .byTruncatingTail
         chatTitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        chatTitle.trailingAnchor.constraint(lessThanOrEqualTo: selectButton.leadingAnchor, constant: -6).isActive = true
+        chatTitle.trailingAnchor.constraint(lessThanOrEqualTo: cloudButton.leadingAnchor, constant: -6).isActive = true
         panel.contentView = root
         // 一直停在最新；只有用户自己往上滚才停，滚回底部又继续。上面的内容变高变矮（聊天框跟着变）也不能丢
         bar.onUser = { [weak self] in self?.userScrolled() }

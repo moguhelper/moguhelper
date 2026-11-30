@@ -293,6 +293,8 @@ public actor ChatTranslator {
                 // 试验：CT_MT_HTTP=本机翻译服务地址 时机器翻译这一步改用它（词表、占位符、修正都不变），换翻译引擎做对比用
                 let mt: String
                 if let url = ProcessInfo.processInfo.environment["CT_MT_HTTP"], let o = await Self.localMT(protected, url: url) { mt = o }
+                // 精准翻译（用户自己填 DeepSeek 密钥、自己打开；默认关）：词表照样先用，剩下的句子交给它；失败、超时退回本机翻译
+                else if CloudMT.on, let o = await CloudMT.translate(protected) { mt = o }
                 else { mt = try await getSession().translate(protected).targetText }
                 var zh = glossary.fixUp(glossary.restoreTerms(mt, map))
                 // 任务窗口：中文和英文名之间加空格（和人工译文的写法一致：“带到 Pia 或”）

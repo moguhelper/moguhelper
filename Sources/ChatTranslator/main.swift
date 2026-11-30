@@ -137,6 +137,16 @@ final class AppController: NSObject, NSApplicationDelegate {
         setupMenu()
         side.selectButton.target = self
         side.selectButton.action = #selector(selectRegion)
+        // 精准翻译：按钮、开关一变就清翻译缓存（换了引擎马上看得出来）
+        side.cloudButton.target = self
+        side.cloudButton.action = #selector(showCloud)
+        CloudSettings.shared.onChange = { [weak self] in
+            guard let self else { return }
+            self.side.cloudButton.title = CloudSettings.shared.on ? "精准翻译 ✓" : "精准翻译"
+            if let tr = self.translator { Task { await tr.reset() } }
+        }
+        CloudSettings.shared.apply()
+        if CloudSettings.shared.on { trace("mt: 精准翻译开着（DeepSeek）") }
         applyMode()
 
         // 预热：第一次文字识别要加载模型，较慢
@@ -300,6 +310,20 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc private func toggleCollect() { collectEnabled.toggle(); rebuildMenu() }
     private var collectWindow: NSWindow?
     private var potionWindow: NSWindow?
+    private var cloudWindow: NSWindow?
+    @objc private func showCloud() {
+        if cloudWindow == nil {
+            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 440, height: 300), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            w.title = "精准翻译"; w.isReleasedWhenClosed = false
+            // 和面板一样固定浅色（系统深色模式下不跟着变黑）、窗口底色用冒险岛浅蓝灰
+            w.appearance = NSAppearance(named: .aqua); w.backgroundColor = Maple.face
+            let v = NSHostingView(rootView: CloudSettingsView(s: CloudSettings.shared))
+            w.contentView = v; w.setContentSize(v.fittingSize); w.center()
+            cloudWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        cloudWindow?.makeKeyAndOrderFront(nil)
+    }
     @objc private func showPotions() {
         if potionWindow == nil {
             let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 580, height: 320), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -553,6 +577,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         m.removeAllItems()
         m.addItem(item("框选聊天区域…", #selector(selectRegion), key: "r"))
         m.addItem(item("清空记录", #selector(clearHistory)))
+        m.addItem(item("精准翻译（DeepSeek，自己填密钥）…", #selector(showCloud)))
         m.addItem(.separator())
         m.addItem(switchItem("显示英文原文", on: side.showOriginal, action: #selector(toggleOriginal)))
         m.addItem(switchItem("显示游戏公告", on: showNotices, action: #selector(toggleNotices)))
@@ -1850,6 +1875,15 @@ if let p = ProcessInfo.processInfo.environment["CT_TRANSLATE"], let text = try? 
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
+    // 只住在菜单栏的程序没有“编辑”菜单，输入框里 ⌘V 粘贴、⌘C 复制、⌘A 全选都不起作用（2026-11-30 精准翻译填密钥粘贴不进去）。
+    // 加一个看不见的主菜单，快捷键才有地方响应
+    let main = NSMenu(), editItem = NSMenuItem(), edit = NSMenu(title: "编辑")
+    edit.addItem(withTitle: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
+    edit.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+    edit.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+    edit.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+    edit.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+    editItem.submenu = edit; main.addItem(editItem); app.mainMenu = main
     let controller = AppController()
     app.delegate = controller
     withExtendedLifetime(controller) { app.run() }
