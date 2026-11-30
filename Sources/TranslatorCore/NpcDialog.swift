@@ -79,9 +79,24 @@ public struct NpcBlock: Sendable {
 public enum NpcDialog {
     /// 识别行 → 块。说明文字贴左边；选项、小标题往右缩进（前面有小箭头 / 图标）。
     public static func blocks(_ lines: [OCRLine]) -> [NpcBlock] {
-        let ls = lines.filter { $0.text.filter(\.isLetter).count >= 2 }.sorted { $0.minY < $1.minY }
+        var ls = lines.filter { $0.text.filter(\.isLetter).count >= 2 }.sorted { $0.minY < $1.minY }
         guard let left = ls.map(\.minX).min() else { return [] }
         let lineH = ls.map { $0.maxY - $0.minY }.sorted()[ls.count / 2]
+        // 同一行被认成几截（选项上的下划线、光标闪：“Your mom a” + “rd me to see you.”，2026-11-29）：按左右拼回一句
+        var merged: [OCRLine] = []
+        for l in ls {
+            if let i = merged.lastIndex(where: { abs(($0.minY + $0.maxY) / 2 - (l.minY + l.maxY) / 2) < lineH * 0.5 && (l.minX >= $0.maxX - 0.02 || $0.minX >= l.maxX - 0.02) }) {
+                var a = merged[i], b = l
+                if b.minX < a.minX { swap(&a, &b) }
+                let gap = b.minX - a.maxX
+                // 中间断开的单词（“a” + “rd”）：靠得很近就直接接上，不加空格
+                let glue = gap < 0.012 && a.text.last?.isLetter == true && b.text.first?.isLowercase == true
+                a.text = a.text + (glue ? "" : " ") + b.text
+                a.minX = min(a.minX, b.minX); a.maxX = max(a.maxX, b.maxX); a.minY = min(a.minY, b.minY); a.maxY = max(a.maxY, b.maxY)
+                merged[i] = a
+            } else { merged.append(l) }
+        }
+        ls = merged
         var out: [NpcBlock] = []
         for l in ls {
             // 右下角的 NEXT / OK 按钮文字（像素字体，常认成乱码）不翻

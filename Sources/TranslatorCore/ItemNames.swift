@@ -39,10 +39,84 @@ public enum ItemNames {
     public static func sell(_ en: String) -> Int? { prices[key(en)] }
     private static let byKey: [String: I] = { var m: [String: I] = [:]; for i in table { m[key(i.en)] = m[key(i.en)] ?? i }; return m }()
     /// OSMS 物品编号：名字一样的直接给；捡东西提示里被截断（“Beige Plain Ro..”）、认错一个字母的，名单里只有一个对得上才给
-    public static func id(_ en: String) -> Int? {
-        if let i = byKey[key(en)]?.id { return i }
-        return ItemDB.same(en, in: all).flatMap { byKey[key($0)]?.id }
+    public static func id(_ en: String) -> Int? { dropName(en).flatMap { byKey[key($0)]?.id } }
+    /// 捡东西提示里的名字 → 名单里的全名：一样的；被截断的（“Green Mushroo...”“Horny Mushroo:..” 末尾带杂字）、认错一个字母的，
+    /// 名单里只有一个对得上才给。掉落按全名记，同一样东西不会因为截断分成两格
+    /// category：捡东西提示末尾的种类（“(Etc)”“(Use)”…，HuntLog.category）。名字被截断、几样东西开头一样时按种类挑
+    /// （“Orange Mushro... (Etc)” 只有 Orange Mushroom Cap 是其他类，2026-11-29）；点券道具（cash）打怪不会掉，不算
+    public static func fullName(_ en: String, category: String?) -> String? {
+        guard let c = category else { return fullName(en) }
+        let kinds: Set<String> = ["Etc": ["etc", "quest"], "Use": ["use", "potion", "scroll", "ammo"], "Equip": ["armor", "weapon", "accessory"], "Setup": ["setup"]][c] ?? []
+        guard !kinds.isEmpty else { return fullName(en) }
+        let pool = table.filter { kinds.contains($0.k ?? "") }
+        if let i = pool.first(where: { key($0.en) == key(en) }) { return i.en }
+        var t = en.trimmingCharacters(in: .whitespaces)
+        while let l = t.last, ".…:,".contains(l) { t.removeLast() }
+        let k = key(t)
+        if k.count >= 6 {
+            let hit = Set(pool.filter { key($0.en).hasPrefix(k) }.map(\.en))
+            if hit.count == 1 { return hit.first }
+        }
+        if let f = fullName(en), pool.contains(where: { $0.en == f }) { return f }
+        return nearest(k, in: pool)
     }
+    /// 掉落记录里存的截断名字（当时没记种类）：几种掉落种类各试一次，只有一种挑得出、或都挑出同一个才用
+    public static func dropName(_ en: String) -> String? {
+        if let f = fullName(en) { return f }
+        let hits = Set(["Etc", "Use", "Equip", "Setup"].compactMap { fullName(en, category: $0) })
+        return hits.count == 1 ? hits.first : nil
+    }
+    public static func fullName(_ en: String) -> String? {
+        if let i = byKey[key(en)] { return i.en }
+        if let n = ItemDB.same(en, in: all) { return n }
+        // 开源识别常把 t、i 认成 l（“Slale”“Potlon”）：换回来正好是一样东西的名字
+        let alike = Set(lookalikes(en).compactMap { byKey[key($0)]?.en })
+        if alike.count == 1 { return alike.first }
+        // 末尾的点、冒号这类杂字去掉，按开头找（“Horny Mushro”）
+        let k = key(en)
+        if k.count >= 8 {
+            let hit = Set(table.filter { key($0.en).hasPrefix(k) }.map(\.en))
+            if hit.count == 1 { return hit.first }
+        }
+        return nearest(k)
+    }
+    /// 认错一两个字母（“Mil Jug” → Milk Jug）：在全部物品名里找最像的，只有一个最像、而且明显比第二像的近才用。
+    /// 4–7 个字母差 1 个，8 个以上差 2 个
+    static func nearest(_ k: String) -> String? { nearest(k, in: table) }
+    private static func nearest(_ k: String, in pool: [I]) -> String? {
+        guard k.count >= 4 else { return nil }
+        let limit = k.count >= 8 ? 2 : 1
+        let a = Array(k)
+        var best: [(String, Int)] = []
+        for i in pool {
+            let b = Array(key(i.en))
+            guard abs(b.count - a.count) <= limit else { continue }
+            let d = Fuzzy.distance(a, b, limit: limit + 1)
+            if d <= limit { best.append((i.en, d)) }
+        }
+        guard let m = best.map(\.1).min() else { return nil }
+        let top = Set(best.filter { $0.1 == m }.map(\.0))
+        return top.count == 1 ? top.first : nil
+    }
+    /// 把每个 l 分别换成 i、t（最多 4 个 l）
+    static func lookalikes(_ s: String) -> [String] {
+        var out = [""]
+        var ls = 0
+        for c in s {
+            if c == "l", ls < 4 { ls += 1; out = out.flatMap { [$0 + "l", $0 + "i", $0 + "t"] } } else { out = out.map { $0 + String(c) } }
+        }
+        return out.filter { $0 != s }
+    }
+    /// 被切掉开头的名字（“…e Potion x1 earned” 读成 “Potlon”）：不是哪样东西的全名，却是好几样东西名字的最后几个词。
+    /// 认不出是哪一样，别记成一样新东西
+    public static func isCutTail(_ en: String) -> Bool {
+        guard fullName(en) == nil else { return false }
+        let tails = Set(([en] + lookalikes(en)).map { " " + key($0) })
+        let hits = table.filter { i in let k = " " + i.en.lowercased().split(separator: " ").map { key(String($0)) }.joined(separator: " "); return tails.contains { t in k.hasSuffix(t.replacingOccurrences(of: "  ", with: " ")) } }
+        return hits.count >= 2
+    }
+    /// 全部有编号的物品（名字、编号），一次下完图标用
+    public static var allIDs: [(name: String, id: Int)] { table.compactMap { i in i.id.map { (i.en, $0) } } }
     /// 图标地址（OSMS 公开图片，图片版权归 Nexon，只下到玩家本机，不进包、不上传）
     public static func iconURL(_ en: String) -> URL? {
         id(en).map { URL(string: String(format: "https://osmsdataexplorer.com/data/current/images/items/%08d.png", $0))! }

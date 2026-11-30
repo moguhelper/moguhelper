@@ -40,6 +40,8 @@ struct RecentLoot: Codable {
     enum Kind: Hashable, Codable { case kill, item(String), used(Int) }
     private var events: [Event] = []
     mutating func add(_ k: Kind, _ n: Int) {
+        var k = k
+        if case .item(let s) = k, let f = ItemNames.dropName(s) { k = .item(f) }
         let now = Date()
         events.removeAll { now.timeIntervalSince($0.t) > 3600 }
         events.append(Event(t: now, kind: k, n: n))
@@ -50,7 +52,8 @@ struct RecentLoot: Codable {
         for e in events where now.timeIntervalSince(e.t) <= 3600 {
             switch e.kind {
             case .kill: out.kills += e.n
-            case .item(let k): out.drops[k, default: 0] += e.n
+            // 截断、认花的名字并到全名上（“Green Mushroo...” 和 “Green Mushroom Cap” 是一样东西）
+            case .item(let k): out.drops[ItemNames.dropName(k) ?? k, default: 0] += e.n
             case .used(let i): out.used[i, default: 0] += e.n
             }
             if e.n > 0 { out.fresh[e.kind] = e.t }
@@ -68,7 +71,7 @@ final class ExpMonitor: ObservableObject {
     let client = OCRClient(idleStop: 1800, wait: 1.5)
     /// 背包金币框在窗口里的位置（点）。知道了就只认那一小条，又快又省
     private var bagBox: CGRect?
-    private var lastBagScan = Date.distantPast
+    private var lastBagScan = Date.distantPast, bagMisses = 0
     private var busy = false
     private var misses = 0, glyphMiss = 0, glyphOnly = 0
     private var reads = 0
@@ -404,6 +407,14 @@ final class ExpMonitor: ObservableObject {
     }
     /// 普通识别读到的：同一条提示几帧读成不同样子，会被当成好几条。几秒内同名的只记一次（宁可少记）
     private var looseAt: [String: Date] = [:], spellSeen: [String: (name: String, at: Date)] = [:]
+    /// 物品表（OSMS 全量）里没有的名字：多半是认错的（“Mil Jug”）。同样的写法读到 3 次才当成真有这样东西（OSMS 漏了的，如 Magic Pollon）
+    private var unknownReads: [String: Int] = [:]
+    private func unknownOK(_ name: String) -> Bool {
+        if ItemNames.all.isEmpty { return true }
+        unknownReads[name, default: 0] += 1
+        if unknownReads.count > 300 { unknownReads.removeAll() }
+        return unknownReads[name]! >= 3
+    }
     private func picked(_ text: String) -> (name: String, n: Int)? {
         let exact = glyphSeen[text] != nil, now = Date()
         if exact {
@@ -411,6 +422,7 @@ final class ExpMonitor: ObservableObject {
             // 刚才这一条已经按认花的记过
             if let t = looseAt[i.name], now.timeIntervalSince(t) < 4 { looseAt[i.name] = nil; return nil }
             exactAt[i.name] = now
+            countPick(exact: true)
             return i
         }
         let known = seenNames()
@@ -425,7 +437,14 @@ final class ExpMonitor: ObservableObject {
         guard let i = hit else { return nil }
         for t in [looseAt[i.name], exactAt[i.name]] { if let t, now.timeIntervalSince(t) < 4 { return nil } }
         looseAt[i.name] = now
+        countPick(exact: false)
         return big(i, text, false)
+    }
+    /// 捡到的东西多少是按字形读准的、多少只靠文字识别（2026-11-29：以前“字形:”不写日志，误以为字形一直没读到）。每 20 次写一行
+    private var pickByGlyph = 0, pickByOCR = 0
+    private func countPick(exact: Bool) {
+        if exact { pickByGlyph += 1 } else { pickByOCR += 1 }
+        if (pickByGlyph + pickByOCR) % 20 == 0 { trace("hunt: 统计 捡到 \(pickByGlyph + pickByOCR) 次：字形读准 \(pickByGlyph)，只靠文字识别 \(pickByOCR)") }
     }
     private var exactAt: [String: Date] = [:]
     /// 一次 5 个以上又没逐像素读准：再看一眼
@@ -452,7 +471,9 @@ final class ExpMonitor: ObservableObject {
         guard let k = at else {
             for l in fresh where !l.text.isEmpty {
                 if let v = HuntLog.killExp(l.text) { if kills.accept(v) { model.killed(); bagBook.kill(at: Date()) } }
-                else if let i = picked(l.text) { let n = bagBook.pick(i.name, i.n, at: Date()); if n > 0 { model.gotItem(i.name, n); notePick(i.name, n, l.text) } }
+                else if let p0 = picked(l.text), ItemNames.isCutTail(p0.name) { trace("hunt: 名字前面被切掉了「\(p0.name)」，认不出是哪样，不记") }
+            else if let p0 = picked(l.text), ItemNames.fullName(p0.name, category: HuntLog.category(l.text)) == nil, !unknownOK(p0.name) { trace("hunt: 掉落名对不上物品表「\(p0.name)」（第 \(unknownReads[p0.name] ?? 0) 次），同样读到 3 次才记") }
+            else if var i = picked(l.text) { if let f = ItemNames.fullName(i.name, category: HuntLog.category(l.text)), f != i.name { trace("hunt: 名字认花了「\(i.name)」→ \(f)"); i.name = f }; let n = bagBook.pick(i.name, i.n, at: Date()); if n > 0 { model.gotItem(i.name, n); notePick(i.name, n, l.text) } }
             }
             return
         }
@@ -461,7 +482,9 @@ final class ExpMonitor: ObservableObject {
         for l in fresh where !l.text.isEmpty {
             if let v = HuntLog.killExp(l.text) { if kills.accept(v) { bagBook.kill(at: now); hunt.kill(1, map: k, at: now); model.killed(); huntDirty = true } }
             // 只记物品表里有的（认花的不要）；材料、药水、装备、卷轴都算
-            else if let i = picked(l.text) { let n = bagBook.pick(i.name, i.n, at: now); if n > 0 { hunt.drop(i.name, n, map: k); model.gotItem(i.name, n); notePick(i.name, n, l.text); huntDirty = true }; trace("hunt: 捡到 \(i.name) ×\(i.n) 在 \(k)") }
+            else if let p0 = picked(l.text), ItemNames.isCutTail(p0.name) { trace("hunt: 名字前面被切掉了「\(p0.name)」，认不出是哪样，不记") }
+            else if let p0 = picked(l.text), ItemNames.fullName(p0.name, category: HuntLog.category(l.text)) == nil, !unknownOK(p0.name) { trace("hunt: 掉落名对不上物品表「\(p0.name)」（第 \(unknownReads[p0.name] ?? 0) 次），同样读到 3 次才记") }
+            else if var i = picked(l.text) { if let f = ItemNames.fullName(i.name, category: HuntLog.category(l.text)), f != i.name { trace("hunt: 名字认花了「\(i.name)」→ \(f)"); i.name = f }; let n = bagBook.pick(i.name, i.n, at: now); if n > 0 { hunt.drop(i.name, n, map: k); model.gotItem(i.name, n); notePick(i.name, n, l.text); huntDirty = true }; trace("hunt: 捡到 \(i.name) ×\(i.n) 在 \(k)") }
             else if l.key.hasPrefix("o") { trace("hunt: 没认出的提示「\(l.text)」") }
         }
     }
@@ -524,12 +547,15 @@ final class ExpMonitor: ObservableObject {
                let lines = await withTimeout(3, { client.recognize(img) }),
                let f = await Task.detached(operation: { MesoReader.locate(lines: lines, in: img, scale: 2) }).value { return (f.value, shot) }
         }
-        guard Date().timeIntervalSince(lastBagScan) >= 1.5 else { return nil }
+        // 整窗识别在 CPU 上要 0.3–0.4 秒（2026-11-29 换成开源识别后；以前系统识别走神经网络芯片几乎不花）：
+        // 背包一直没开时越找越慢，1.5 秒起、每次没找到翻倍，最多 8 秒；找到了就回到 1.5 秒
+        guard Date().timeIntervalSince(lastBagScan) >= min(8, 1.5 * pow(2, Double(bagMisses))) else { return nil }
         lastBagScan = Date()
         let shot = Date()
         guard let img = await withTimeout(3, { await locator.capture(g, rect: CGRect(origin: .zero, size: win), outputScale: 1) }),
               let lines = await withTimeout(5, { client.recognize(img) }) else { return nil }
-        guard let f = await Task.detached(operation: { MesoReader.locate(lines: lines, in: img, scale: 1) }).value else { return nil }
+        guard let f = await Task.detached(operation: { MesoReader.locate(lines: lines, in: img, scale: 1) }).value else { bagMisses = min(bagMisses + 1, 3); return nil }
+        bagMisses = 0
         bagBox = f.box
         return (f.value, shot)
     }
@@ -670,11 +696,13 @@ struct MinutePoint: Identifiable {
 
 struct WidgetCard<Content: View>: View {
     let title: String
+    /// 标题条右边留给按钮的宽度（任务助手 / 升级助手切换）
+    var reserve: CGFloat = 0
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
-                .padding(.horizontal, 10)
+            Text(title).font(.system(size: 11, weight: .bold)).foregroundStyle(.white).lineLimit(1).truncationMode(.tail)
+                .padding(.leading, 10).padding(.trailing, 10 + reserve)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: MapleCardView.strip)
                 .background(Color(nsColor: Maple.strip))
@@ -1404,8 +1432,13 @@ final class IconStore: ObservableObject {
     // MARK: OSMS 图标（按需下载）
     private let osmsDir = ExpMonitor.base.appendingPathComponent("图标/osms")
     private var osmsCache: [Int: Data] = [:], osmsAsked: Set<Int> = [], osmsFails = 0
+    private var noId: Set<String> = []
     private func osmsIcon(_ name: String) -> Data? {
-        guard let id = ItemNames.id(name) else { return nil }
+        guard let id = ItemNames.id(name) else {
+            // 数据里没有（活动道具、认花的名字）：记一次日志，等画面上取到
+            if noId.insert(name).inserted { trace("icon: OSMS 里找不到 \(name)，等画面上取到图标") }
+            return nil
+        }
         if let d = osmsCache[id] { return d }
         let f = osmsDir.appendingPathComponent("\(id).png")
         if let d = try? Data(contentsOf: f) { osmsCache[id] = d; return d }
@@ -1431,6 +1464,41 @@ final class IconStore: ObservableObject {
             }
         }
         return nil
+    }
+    /// 启动后在后台把 OSMS 全部物品图标下到本机（用户 2026-11-29：别等用到才下，不然又有没图标的）。
+    /// 每秒 4 个（约 10 分钟下完），已有的跳过；连着失败 5 次停下，下次启动再接着下。只存本机，不进包、不上传
+    private var prefetching = false
+    func prefetchAll() {
+        guard !prefetching else { return }
+        prefetching = true
+        let dir = osmsDir
+        let todo = ItemNames.allIDs.filter { !FileManager.default.fileExists(atPath: dir.appendingPathComponent("\($0.id).png").path) }
+        guard !todo.isEmpty else { trace("icon: OSMS 图标都在本机了（\(ItemNames.allIDs.count) 个）"); return }
+        trace("icon: 开始下载 OSMS 图标 \(todo.count) 个（本机已有 \(ItemNames.allIDs.count - todo.count) 个）")
+        Task.detached(priority: .background) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var got = 0, fails = 0
+            for (k, it) in todo.enumerated() {
+                guard let u = ItemNames.iconURL(it.name) else { continue }
+                var req = URLRequest(url: u, timeoutInterval: 15)
+                req.setValue("MoguHelper", forHTTPHeaderField: "User-Agent")
+                // 没网、超时才算失败；网站上没有这个图标（404）只跳过
+                guard let (d, r) = try? await URLSession.shared.data(for: req) else {
+                    fails += 1
+                    if fails >= 5 { let n = got; await MainActor.run { trace("icon: 图标下载连着失败 5 次，先停（下了 \(n) 个），下次启动接着下") }; break }
+                    continue
+                }
+                fails = 0
+                if (r as? HTTPURLResponse)?.statusCode == 200, d.count < 65_536, d.starts(with: [0x89, 0x50, 0x4E, 0x47]) {
+                    try? d.write(to: dir.appendingPathComponent("\(it.id).png"), options: .atomic)
+                    got += 1
+                }
+                if (k + 1) % 200 == 0 { let n = got; await MainActor.run { trace("icon: 图标下载 \(k + 1)/\(todo.count)（成功 \(n)）") } }
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            let n = got
+            await MainActor.run { IconStore.shared.version += 1; trace("icon: 图标下载完 \(n)/\(todo.count)") }
+        }
     }
     /// 取到的图标的颜色，算法和快捷栏、商店里一样（右上那块鲜艳的颜色平均）
     private func remove(_ k: String) {

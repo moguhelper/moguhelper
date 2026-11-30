@@ -22,10 +22,16 @@ public struct StageGuide: Decodable, Sendable, Equatable {
 public enum QuestCards {
     struct Step: Decodable { var `do`: String; var what: String?; var n: Int?; var from: [String]?; var `where`: [String]?; var huntAt: [String: [String]]?
         /// 不用去弄：start 接任务时给的，prev 上一个任务给的
-        var got: String? }
-    struct Place: Decodable { var npc: String?; var place: String? }
+        var got: String?
+        /// from 从哪来：“物品名”（Orange Mushroom Cap → Orange Mushroom，确定）、“任务说明”（句子里读的，推测）
+        var fromWhy: String? }
+    /// why：交给谁的依据（读的是 OSMS 说明哪一句）；sure=false：完成段没明说，是推的（界面上打“？”）
+    struct Place: Decodable { var npc: String?; var place: String?; var why: String?; var sure: Bool? }
     struct Card: Decodable {
         var id: String, title: String, arc: String?, start: Place?, end: Place?, steps: [Step]
+        /// 对话用的事实（从 OSMS 说明里提取，不是原文）：提到的 NPC、物品、“她/他的孩子”
+        struct Talk: Decodable { var who: [String]?; var items: [String]?; var kid: String? }
+        var talk: Talk?
         var prev: [String]?
         /// 任务线里的下一个任务
         var next: String?
@@ -55,17 +61,26 @@ public enum QuestCards {
             let start = start?.npc.map { n in n + (start?.place.map { "（\($0)）" } ?? "") }
             // 卡上没写交给谁就是不知道：别拿接任务的人顶上（Alex's Request 因此判成“交给 Alex”）
             return QuestTips.Note(keys: [title], title: title, npc: end?.npc, town: end?.place, from: start, need: need,
-                                  text: parts.isEmpty ? "" : parts.map { "\($0.key)：\($0.value)" }.sorted().joined(separator: "；"), parts: parts.isEmpty ? nil : parts, card: id)
+                                  text: parts.isEmpty ? "" : parts.map { "\($0.key)：\($0.value)" }.sorted().joined(separator: "；"), parts: parts.isEmpty ? nil : parts, card: id, sure: end?.sure)
         }
     }
     struct Pack: Decodable { var cards: [Card] }
     static let cards: [Card] = {
         let u = ProcessInfo.processInfo.environment["CT_QUESTCARDS"].map { URL(fileURLWithPath: $0) } ?? Bundle.main.url(forResource: "QuestCards", withExtension: "json")
-        return u.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Pack.self, from: $0) }?.cards ?? []
+        // OSMS 的标题有的带多余的空格、句号（“Asking After Mr. Pickall, the Town Resident ” 和不带空格的是同一个任务的两个版本），
+        // 不去掉的话截断的标题对上两个、谁都不认（2026-11-29 交给谁：不知道）
+        var cs = u.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Pack.self, from: $0) }?.cards ?? []
+        func norm(_ t: String) -> String { var x = t.trimmingCharacters(in: .whitespaces); while x.hasSuffix(".") && !x.hasSuffix("..") { x.removeLast(); x = x.trimmingCharacters(in: .whitespaces) }; return x }
+        for i in cs.indices { cs[i].title = norm(cs[i].title); cs[i].prev = cs[i].prev?.map(norm); cs[i].next = cs[i].next.map(norm); cs[i].arc = cs[i].arc.map(norm) }
+        return cs
     }()
     public static var count: Int { cards.count }
+    /// 每张卡的交给谁（检查用）：标题、NPC、地方、是不是推的
+    public static var turnIns: [(title: String, npc: String?, place: String?, sure: Bool)] { cards.map { ($0.title, $0.end?.npc, $0.end?.place, $0.end?.sure != false) } }
     /// 任务卡上所有发任务、交任务的 NPC（认任务正文里的人名用）
     public static let npcNames: Set<String> = Set(cards.flatMap { [$0.start?.npc, $0.end?.npc].compactMap { $0 } }.filter { !$0.localizedCaseInsensitiveContains("board") })
+    /// 加上任务说明里提到的人（对话框名牌纠正用：Anne 只出现在 talk.who 和交任务人里）
+    public static let talkNames: [String] = Array(npcNames.union(cards.flatMap { $0.talk?.who ?? [] })).sorted()
     /// 职业任务同名（Finding the Instructor 四个职业各一张）：按自己的职业挑那张。职业 → 这个职业的转职官、教官
     static let jobNpcs: [String: Set<String>] = [
         "Warrior": ["Dances with Balrog", "Warrior Job Instructor"], "Magician": ["Grendel the Really Old", "Magician Job Instructor"],
@@ -103,7 +118,8 @@ public enum QuestCards {
     /// 东西 → 谁掉（只有一种怪掉的才算）
     static let from: [String: String] = {
         var out: [String: String] = [:]
-        for st in cards.flatMap(\.steps) where st.do == "collect" { if let w = st.what, let f = st.from, f.count >= 1 { out[w] = out[w] ?? f[0] } }
+        // 任务说明句子里读的（fromWhy 任务说明）只对那一个任务算，不当成“这样东西就是它掉的”（Leaf 好多怪都掉）
+        for st in cards.flatMap(\.steps) where st.do == "collect" && st.fromWhy != "任务说明" { if let w = st.what, let f = st.from, f.count >= 1 { out[w] = out[w] ?? f[0] } }
         return out
     }()
     /// 怪、东西 → 去哪几张图
@@ -121,7 +137,9 @@ public enum QuestTips {
     private struct File: Decodable { var items: [String: QuestTip], quests: [String: String]?, quiz: [Quiz]?, rides: [Ride]?, guides: [StageGuide]?; var drops: [String: [String]]?; var notes: [Note]?; var from: [String: String]? }
     struct Note: Decodable { var keys: [String], title: String?, npc: String?, town: String?, from: String?, need: [String], text: String, parts: [String: String]?
         /// 从任务卡来的：卡的 id；自己写的经验是 nil
-        var card: String? = nil }
+        var card: String? = nil
+        /// 卡上的交给谁是推的（完成段没明说）
+        var sure: Bool? = nil }
     /// 自己玩的经验：这样东西在哪张图捡到过
     public static func places(_ item: String) -> [String] { file?.drops?[item] ?? [] }
     /// 自己玩的经验：这个任务怎么做。任务名里有这个词，或要的东西全对上
@@ -138,7 +156,35 @@ public enum QuestTips {
     /// 这种怪掉的（经验里写过的）
     public static func drops(of m: String) -> [String] { fromAll.filter { $0.value == m }.keys.sorted() }
     /// 东西 → 谁掉：自己写的优先，再用任务卡的
-    static let fromAll: [String: String] = (file?.from ?? [:]).merging(QuestCards.from) { a, _ in a }
+    /// 经验里每样东西写的 mobs（Seedling → Ghost Stump）也算：以前只读顶上的 from，写了 mobs 的东西带不了路（2026-11-29 Planting Trees）
+    static let fromAll: [String: String] = (file?.from ?? [:])
+        .merging((file?.items ?? [:]).compactMapValues { $0.mobs?.first }) { a, _ in a }
+        .merging(QuestCards.from) { a, _ in a }
+    /// 东西 → 谁掉（全部）：经验里写的 mobs，没有就 fromAll 那一个
+    public static func dropMobs(_ item: String) -> [String] {
+        if let m = file?.items[item]?.mobs, !m.isEmpty { return m }
+        return fromAll[item].map { [$0] } ?? []
+    }
+    /// 任务正文里写的谁掉：“Get Winston 50 Seedlings from Ghost Stumps at Excavation Sites” → Ghost Stump。
+    /// 只认怪物名单里有的（复数去掉 s / es）
+    public static func dropMobs(text: String) -> [String] {
+        guard let re = try? NSRegularExpression(pattern: "\\b(?:from|by)\\s+(?:the\\s+)?((?:[A-Z][A-Za-z'’.]*\\s?){1,4})") else { return [] }
+        var out: [String] = []
+        for m in re.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let r = Range(m.range(at: 1), in: text) else { continue }
+            var words = text[r].split(separator: " ").map(String.init)
+            while !words.isEmpty {
+                let w = words.joined(separator: " ")
+                let cands = [w, w.hasSuffix("es") ? String(w.dropLast(2)) : w, w.hasSuffix("s") ? String(w.dropLast()) : w]
+                if let hit = cands.first(where: { MobIndex.isMob($0) }), let name = MobIndex.info(hit)?.en {
+                    if !out.contains(name) { out.append(name) }
+                    break
+                }
+                words.removeLast()
+            }
+        }
+        return out
+    }
     /// 怪的中文名（QuestNames.json 里定好的译名）
     public static func mobZh(_ n: String) -> String? { MobIndex.zh(n) }
     /// 经验里写过的怪（英文名）
@@ -191,7 +237,8 @@ public enum QuestTips {
     struct Answer: Decodable { var ask: [String], pick: String }
     /// 核实过的答案：题目里的词都有、选项里只有一项对得上才给（按文字认，选项打乱也对）
     public static func answer(body: String, options: [String]) -> Int? {
-        func n(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
+        // B、P、D 和 i、l、1 当同一个字母（蓝色带下划线的选项 “Betty” 常认成 “petty”，2026-11-29）
+        func n(_ s: String) -> String { String(s.lowercased().filter { $0.isLetter || $0.isNumber }.map { "pdb".contains($0) ? "b" : "il1".contains($0) ? "l" : $0 }) }
         let b = n(body)
         for a in (file?.quiz ?? []).flatMap({ $0.answers ?? [] }) where a.ask.allSatisfy({ b.contains(n($0)) }) {
             let hit = options.indices.filter { n(options[$0]).contains(n(a.pick)) }

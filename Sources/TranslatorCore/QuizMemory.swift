@@ -1,164 +1,179 @@
-// NPC 考题：记住自己上次选了第几个、后来是继续了还是被说“错了”，下次在选项上标出来。只看屏幕，不替用户选。
+// NPC 问答：只看屏幕，不替用户选。
+// 冒险岛的 NPC 问答是“答错马上说”：每题答错都有自己的一句（Anne：CREEP / not right / stranger / Liar / Wrong），
+// 答对才问下一题（MeowDB 任务页核对过，2026-11-29；之前以为全答完才说错，改成按整串猜，是错的）。所以：
+// - 选完被说错 → 刚选的这题错，标 ✗；
+// - 选完接着问下一题 → 刚选的这题对，标 ✓（只在出过错的问答里显示，平时的菜单、出租车不标）；
+// - 得了经验 → 刚选的对；
+// - 又问回这一串里问过的题（答错后从头来）→ 最后选的那题错。
 import Foundation
 
 public struct QuizMemory: Codable, Sendable {
-    public enum Mark: Sendable, Equatable { case right, wrong }
+    public enum Mark: Sendable, Equatable { case right, wrong, tryThis }
     struct Entry: Codable, Sendable {
         var question: String
         var options: [String]
+        /// 得过经验确认的
         var right: Int?
+        /// 推出来是错的
         var wrong: [Int] = []
-        /// 这一串里出现过“答错了”，才算考题（平时的菜单、出租车不标）
+        /// 在没过的一串里出现过（才算问答题；平时的菜单、出租车不标）
         var quiz = false
+        /// 任务卡推出来的（main 每次看到这页时给）
+        var backed: Int?
     }
+    struct Pick: Codable, Sendable, Equatable { var q: Int; var a: String }
     var entries: [Entry] = []
-    private enum CodingKeys: String, CodingKey { case entries }
-    private var cur: Int?, sel: Int?, session: [Int] = []
-    private var curBody = ""
-    /// 这一串答过的：题 → 选了第几个、什么时候（同一题又问一遍 = 上次答错）
-    private var answered: [Int: (sel: Int, t: Date)] = [:]
-    /// 这一轮依次问过的题：又回到问过的题 = 最后那题答错、从头再来
-    private var run: [Int] = [], runAt = Date.distantPast
-    private var closedAt: Date?
-    /// 问答里最近问的一题（对话框关了、题目没来得及再认时，靠回答的那句话接上）
-    private var asked: (i: Int, t: Date)?
+    /// 没过的每一串（按顺序选了什么）
+    var failed: [[Pick]] = []
+    private enum CodingKeys: String, CodingKey { case entries, failed }
     public init() {}
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        entries = try c.decodeIfPresent([Entry].self, forKey: .entries) ?? []
+        failed = try c.decodeIfPresent([[Pick]].self, forKey: .failed) ?? []
+    }
+
+    // 这次运行里的状态
+    private var run: [Pick] = []
+    private var cur: Int?, curMap: [Int] = [], sel: Int?
+    private var curBody = "", curCount = 0
+    private var lastAt = Date.distantPast
+    private var closedAt: Date?
+    /// 关了对话框、没被说错的一串：之后得了经验就算对；又问回其中的题就算没过
+    private var ended: (run: [Pick], t: Date)?
 
     static func isWrong(_ s: String) -> Bool {
-        s.range(of: "\\b(you'?re wrong|wrong|incorrect|stranger|not right|try again|not the (right|correct) answer|that'?s not it|that'?s not|think (again|carefully|harder)|once more|not quite|oops|hmm+|nope|liar|lying)\\b", options: [.regularExpression, .caseInsensitive]) != nil
+        s.range(of: "\\b(you'?re wrong|wrong|incorrect|stranger|not right|try again|not the (right|correct) answer|that'?s not it|that'?s not|think (again|carefully|harder)|once more|not quite|oops|hmm+|nope|liar|lying|creep|who are you|get lost|go away|i don'?t have a (dad|mom|father|mother))\\b", options: [.regularExpression, .caseInsensitive]) != nil
     }
+    static func norm(_ s: String) -> String { String(Fuzzy.normalize(s)) }
+    static func same(_ a: String, _ b: String) -> Bool { Fuzzy.similar(a, b, tolerance: 0.2) }
 
-    /// 现在这页的选项列表里，第 i 个和记录里第 k 个是同一个（顺序可能打乱；字可能认错一两个）
+    /// 现在这页第 k 个选项 → 记录里的第几个（顺序可能打乱、字可能认错）
     static func map(_ old: [String], _ new: [String]) -> [Int]? {
-        guard old.count == new.count else { return nil }
-        func n(_ s: String) -> String { String(Fuzzy.normalize(s)) }
-        let o = old.map(n), w = new.map(n)
-        // 每一个都能一字不差对上：按文字（打乱顺序也对）
-        if Set(o).count == o.count, Set(o) == Set(w) { return w.map { x in o.firstIndex(of: x)! } }
-        // 有认错的：对得上的那些位置都没变，就按位置
-        let moved = w.indices.contains { i in o.firstIndex(of: w[i]).map { $0 != i } ?? false }
-        return moved ? nil : Array(w.indices)
+        var out = [Int](repeating: -1, count: new.count), used = Set<Int>()
+        // 先配一字不差的，再配像的（Bettie / Batty / Betty 互相都“像”）
+        for (k, o) in new.enumerated() { if let i = old.indices.first(where: { !used.contains($0) && norm(old[$0]) == norm(o) }) { used.insert(i); out[k] = i } }
+        for (k, o) in new.enumerated() where out[k] < 0 {
+            let cand = old.indices.filter { !used.contains($0) && same(old[$0], o) }
+            guard let i = cand.min(by: { Fuzzy.distance(Array(norm(old[$0])), Array(norm(o)), limit: 6) < Fuzzy.distance(Array(norm(old[$1])), Array(norm(o)), limit: 6) }) else { continue }
+            used.insert(i); out[k] = i
+        }
+        // 认花的那个：数量一样、别的都没挪位置，就按位置
+        if out.contains(-1) {
+            guard old.count == new.count, out.indices.allSatisfy({ out[$0] == -1 || out[$0] == $0 }) else { return nil }
+            return Array(new.indices)
+        }
+        return out
     }
-
     private func find(_ q: String, _ opts: [String]) -> Int? {
         entries.firstIndex { Fuzzy.similar($0.question, q, tolerance: 0.15) && Self.map($0.options, opts) != nil }
     }
+    /// 先找一字不差的（“Betty” 和 “Bettie” 也算像，别对错了），没有才找最像的
+    private func index(_ q: Int, _ a: String) -> Int? {
+        let o = entries[q].options.map(Self.norm)
+        if let i = o.firstIndex(of: a) { return i }
+        let d = o.map { Fuzzy.distance(Array($0), Array(a), limit: 4) }
+        guard let best = d.indices.min(by: { d[$0] < d[$1] }), Self.same(o[best], a), d.filter({ $0 == d[best] }).count == 1 else { return nil }
+        return best
+    }
 
-    /// 看到一页对话。有新的对错记录返回 true
-    /// quiz：正在做问答任务，同一题又问一遍就算上次答错（对话框答错后可能直接关掉、也可能不说“错”字）
-    public mutating func page(_ body: String, options: [String], quiz: Bool = false, now: Date = Date()) -> Bool {
-        // 对话框关过一会儿了：没答完的不算
+    /// 看到一页对话。backed：任务卡推出的第几个（这页的顺序）。有新的记录返回 true（要存盘）
+    public mutating func page(_ body: String, options: [String], quiz: Bool = false, backed: Int? = nil, now: Date = Date()) -> Bool {
         if let c = closedAt {
             closedAt = nil
-            if !quiz || now.timeIntervalSince(c) > 4 { cur = nil; sel = nil; session = [] }
+            if now.timeIntervalSince(c) > 4 { endRun(now) }
             curBody = ""
         }
-        guard body.filter(\.isLetter).count >= 6 else { return false }      // 没打完的半句、认花的
+        guard body.filter(\.isLetter).count >= 6 else { return false }
         // 还是同一页（重新识别了一次）
-        if !curBody.isEmpty, Fuzzy.similar(curBody, body, tolerance: 0.15), cur == nil ? options.count < 2 : entries[cur!].options.count == options.count { return false }
+        if !curBody.isEmpty, Fuzzy.similar(curBody, body, tolerance: 0.15), curCount == options.count { return false }
         var learned = false
-        if now.timeIntervalSince(runAt) > 600 { run = [] }
-        let next = options.count >= 2 ? find(body, options) : nil
-        let restart = next.map { i in run.last != i && run.contains(i) } ?? false
-        // 问答：答完说的那句话里常常就有选的那项（“In Item Inventory, you can…”）。对不对先不定：给了经验才算对，又问同一题就是错
-        if quiz, options.count < 2, let a = cur ?? asked.flatMap({ now.timeIntervalSince($0.t) < 300 ? $0.i : nil }) {
-            let named = Self.named(body, entries[a].options)
-            if let p = named ?? (cur == a ? sel : nil), p < entries[a].options.count { answered[a] = (p, now) }
-            if Self.isWrong(body), let p = answered[a]?.sel {
-                if !entries[a].wrong.contains(p) { entries[a].wrong.append(p) }
-                entries[a].quiz = true; learned = true
-            }
-            cur = nil; sel = nil; curBody = body
+        settle()
+        curBody = body; curCount = options.count; lastAt = now
+        if options.count < 2 {
+            if Self.isWrong(body), !run.isEmpty { fail(run); run = []; learned = true }
             return learned
         }
-        // 关掉又打开、还是同一题：按了没按看不出来，交给下面“又问一遍”
-        if let c = cur, let s = sel, s < entries[c].options.count, !(options.count >= 2 && find(body, options) == c) {
-            learned = true
-            // 直接问下一题 = 这题过了，别留着等“又问一遍”
-            answered[c] = options.count >= 2 ? nil : (s, now)
-            if options.count < 2 && Self.isWrong(body) || restart && (quiz || entries[c].quiz) {
-                if !entries[c].wrong.contains(s) { entries[c].wrong.append(s) }
-                if entries[c].right == s { entries[c].right = nil }
-                for i in session + [c] { entries[i].quiz = true }
-            } else {
-                entries[c].right = s
-                if quiz { entries[c].quiz = true }
-                entries[c].wrong.removeAll { $0 == s }
-                if !session.contains(c) { session.append(c) }
-            }
+        // 任务列表（(Lv.22) …）、没有问号的菜单不算题
+        guard options.count <= 8, body.contains("?"), !options.contains(where: { $0.lowercased().hasPrefix("(lv") }) else { return learned }
+        let i: Int
+        if let f = find(body, options) { i = f } else { entries.append(Entry(question: body, options: options)); i = entries.count - 1 }
+        let m = Self.map(entries[i].options, options) ?? Array(options.indices)
+        // 又问回这一串里问过的题：这一串没过（答错后从头再来）
+        if run.contains(where: { $0.q == i }) { fail(run); run = []; learned = true }
+        // 关了对话框以后又问回上一串的题（答错直接关掉、过一会儿重来）
+        if run.isEmpty, let e = ended, now.timeIntervalSince(e.t) < 600, e.run.contains(where: { $0.q == i }), quiz || entries[i].quiz {
+            fail(e.run); ended = nil; learned = true
         }
-        // 中间隔着一句话才问到别的题：问的是新题 = 上一题对；回到问过的题 = 上一题错
-        if quiz, options.count >= 2, body.contains("?"), let l = run.last, l != next, let a = answered[l], a.sel < entries[l].options.count {
-            answered[l] = nil; learned = true
-            entries[l].quiz = true
-            if restart {
-                if !entries[l].wrong.contains(a.sel) { entries[l].wrong.append(a.sel) }
-                if entries[l].right == a.sel { entries[l].right = nil }
-            } else if !entries[l].wrong.contains(a.sel) { entries[l].right = a.sel }
-        }
-        cur = nil; sel = nil; curBody = body
-        // 任务列表（(Lv.22) …）不算题
-        if options.count >= 2, options.count <= 8, body.contains("?"), !options.contains(where: { $0.lowercased().hasPrefix("(lv") }) {
-            if let i = find(body, options) {
-                // 选项换了顺序：按新的顺序重排记录
-                if let m = Self.map(entries[i].options, options) {
-                    let e = entries[i]
-                    entries[i].right = e.right.flatMap { r in m.firstIndex(of: r) }
-                    entries[i].wrong = e.wrong.compactMap { r in m.firstIndex(of: r) }
-                    entries[i].options = options
-                    if let a = answered[i] { answered[i] = m.firstIndex(of: a.sel).map { ($0, a.t) } }
-                }
-                cur = i
-                if quiz, let a = answered.removeValue(forKey: i), now.timeIntervalSince(a.t) < 600, a.sel < entries[i].options.count {
-                    // 记录里的顺序可能刚重排过：选项没变才能按位置认
-                    if Self.map(entries[i].options, options) == Array(options.indices) {
-                        if !entries[i].wrong.contains(a.sel) { entries[i].wrong.append(a.sel) }
-                        if entries[i].right == a.sel { entries[i].right = nil }
-                        entries[i].quiz = true; learned = true
-                    }
-                }
-            } else {
-                entries.append(Entry(question: body, options: options))
-                cur = entries.count - 1
-            }
-            if let c = cur {
-                if restart { run = [] }
-                if run.last != c { run.append(c) }
-                runAt = now
-            }
-            if quiz, let c = cur { asked = (c, now) }
-        }
+        // 接着问到另一题：刚选的那个对了
+        if let l = run.last, l.q != i { passed(l) }
+        if let b = backed, b < m.count, m[b] >= 0, entries[i].backed != m[b] { entries[i].backed = m[b] }
+        if quiz, !entries[i].quiz { entries[i].quiz = true; learned = true }
+        cur = i; curMap = m
         return learned
     }
-    /// 现在箭头停在第几个（按下去之前一直更新）
+    /// 现在箭头停在第几个（这页的顺序，按下去之前一直更新）
     public mutating func select(_ i: Int) { if cur != nil { sel = i } }
-    /// 这句话里提到的是哪个选项（只提到一个才算；名字套名字时取长的）
-    static func named(_ body: String, _ options: [String]) -> Int? {
-        func n(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }
-        let b = n(body)
-        let hit = options.indices.filter { n(options[$0]).count >= 4 && b.contains(n(options[$0])) }
-        let best = hit.filter { k in !hit.contains { $0 != k && n(options[$0]).contains(n(options[k])) } }
-        return best.count == 1 ? best[0] : nil
-    }
-    /// 答题后得了经验：刚才选的是对的
-    public mutating func reward(now: Date = Date()) -> Bool {
-        guard let a = asked, now.timeIntervalSince(a.t) < 60 else { return false }
-        guard let p = answered[a.i].flatMap({ now.timeIntervalSince($0.t) < 6 ? $0.sel : nil }) ?? (cur == a.i ? sel : nil), p < entries[a.i].options.count else { return false }
-        answered[a.i] = nil; asked = nil
-        entries[a.i].right = p; entries[a.i].quiz = true
-        entries[a.i].wrong.removeAll { $0 == p }
-        return true
-    }
-    /// 选了、对话框直接关掉（没看到下一页）：先记着，同一题又问一遍就知道选错了
-    public mutating func answer(now: Date = Date()) { if let c = cur, let s = sel, s < entries[c].options.count { answered[c] = (s, now) } }
+    /// 选了、对话框直接关掉（没看到下一页）
+    public mutating func answer(now: Date = Date()) { settle() }
     /// 对话框关了
     public mutating func close(now: Date = Date()) { if closedAt == nil { closedAt = now } }
+    /// 得了经验：刚才这一串（或刚关掉的那串）都对
+    public mutating func reward(now: Date = Date()) -> Bool {
+        settle()
+        let r: [Pick]
+        if !run.isEmpty, now.timeIntervalSince(lastAt) < 60 { r = run; run = [] }
+        else if let e = ended, now.timeIntervalSince(e.t) < 60 { r = e.run; ended = nil }
+        else { return false }
+        for p in r {
+            guard let k = index(p.q, p.a) else { continue }
+            entries[p.q].right = k
+            entries[p.q].wrong.removeAll { $0 == k }
+        }
+        return true
+    }
 
-    /// 这一页每个选项的标记
+    /// 上一页选的那个记进这一串
+    private mutating func settle() {
+        if let c = cur, let s = sel, s < curMap.count, curMap[s] >= 0, curMap[s] < entries[c].options.count {
+            run.append(Pick(q: c, a: Self.norm(entries[c].options[curMap[s]])))
+        }
+        cur = nil; sel = nil; curMap = []
+    }
+    private mutating func endRun(_ now: Date) {
+        settle()
+        if !run.isEmpty { ended = (run, now) }
+        run = []
+    }
+    /// 这一串在最后一题被说错：最后那题错，前面的都过了
+    private mutating func fail(_ r: [Pick]) {
+        guard let last = r.last else { return }
+        if !failed.contains(r) { failed.append(r) }
+        if failed.count > 300 { failed.removeFirst(failed.count - 300) }
+        for p in r { entries[p.q].quiz = true }
+        for p in r.dropLast() { passed(p) }
+        guard let k = index(last.q, last.a) else { return }
+        if !entries[last.q].wrong.contains(k) { entries[last.q].wrong.append(k) }
+        if entries[last.q].right == k { entries[last.q].right = nil }
+        if entries[last.q].backed == k { entries[last.q].backed = nil }
+    }
+    /// 选了这个之后接着问下一题：这个对
+    private mutating func passed(_ p: Pick) {
+        guard let k = index(p.q, p.a) else { return }
+        entries[p.q].right = k
+        entries[p.q].wrong.removeAll { $0 == k }
+    }
+    /// 这一页每个选项的标记（这页的顺序）
     public func marks(_ body: String, options: [String]) -> [Int: Mark] {
-        guard let i = find(body, options), entries[i].quiz, let m = Self.map(entries[i].options, options) else { return [:] }
+        guard let i = find(body, options), let m = Self.map(entries[i].options, options) else { return [:] }
+        let e = entries[i]
         var out: [Int: Mark] = [:]
-        for (k, o) in m.enumerated() { if entries[i].right == o { out[k] = .right } else if entries[i].wrong.contains(o) { out[k] = .wrong } }
+        for (k, o) in m.enumerated() where o >= 0 {
+            if e.right == o, e.quiz { out[k] = .right } else if e.wrong.contains(o) { out[k] = .wrong }
+        }
+        // 只剩一个没错的：就是它
+        let left = m.indices.filter { m[$0] >= 0 && out[$0] != .wrong }
+        if e.quiz, !out.values.contains(.right), left.count == 1, out.values.contains(.wrong) { out[left[0]] = .tryThis }
         return out
     }
 }

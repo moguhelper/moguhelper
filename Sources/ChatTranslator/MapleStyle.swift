@@ -94,6 +94,20 @@ final class MapleButton: NSButton {
 }
 
 
+/// SwiftUI 里的蓝按钮：和 MapleButton（聊天翻译标题条上的“框选聊天区域”“店铺聊天”）一样的颜色、边框、大小。
+/// pressed：现在选中的那个，画成按下去的深蓝
+struct MapleButtonLabel: View {
+    let title: String
+    var pressed = false
+    var body: some View {
+        let top = Color(nsColor: Maple.rgb(60, 160, 225)), low = Color(nsColor: Maple.rgb(26, 106, 170))
+        Text(title).font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+            .padding(.horizontal, 8).frame(height: 16)
+            .background(RoundedRectangle(cornerRadius: 2.5).fill(LinearGradient(colors: [pressed ? low : top, low], startPoint: .top, endPoint: .bottom)))
+            .overlay(RoundedRectangle(cornerRadius: 2.5).strokeBorder(Color(nsColor: Maple.rgb(30, 50, 80)), lineWidth: 1))
+    }
+}
+
 /// 页签：选中粉红、其余灰，下面一条红线（和背包、任务窗口一样）
 struct MapleTabs<T: Hashable>: View {
     let items: [(T, String)]

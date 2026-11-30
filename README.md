@@ -58,6 +58,7 @@ An unofficial, free Chinese helper for MapleStory Classic World on macOS. In dev
 ```bash
 ./build-app.sh dist && open dist/MoguHelper.app
 ```
+文字识别用开源的 PP-OCRv5 模型和 ONNX Runtime（只支持 Apple 芯片的 Mac），`build-app.sh` 会先跑 `tools/get-ocr.sh` 把它们下载到 `.vendor/`（核对 sha256）；只用 `swift build` 的话先手动跑一次这个脚本。
 
 ## 风险
 使用第三方工具可能违反游戏条款，有被处罚、封号的风险，风险自负。这是玩家做的非官方工具，与 NEXON 无关，也未获其认可。MapleStory、MapleStory Classic World 及其名称、内容归 NEXON 所有。权利人认为有问题，请提 issue，我们会处理。

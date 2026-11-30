@@ -34,6 +34,7 @@ final class OCRClient: @unchecked Sendable {
     private static var coldFails = 0, retryAt = Date.distantPast
     /// 子进程最近一次回来的系统报错原文（给日志、提示用）
     private static var lastError: String?
+    nonisolated(unsafe) private static var fastLogged = Date.distantPast
     /// 系统的识别服务本身坏了（换个测试程序、改用 CPU 都报同样的错，2026-11-28 实测），只有重启电脑或重开系统服务才好
     static var systemBroken: Bool { gate.lock(); defer { gate.unlock() }; return lastError?.contains("e5rt") == true }
     static let brokenHint = "系统自带的文字识别服务卡住了（不是游戏的问题，换别的程序也认不出）。请重启电脑；或者打开“终端”运行 sudo killall ANECompilerService aned（要输入开机密码），一两分钟后会自动恢复"
@@ -109,8 +110,9 @@ final class OCRClient: @unchecked Sendable {
             p.standardError = FileHandle.nullDevice
         }
         p.environment = ProcessInfo.processInfo.environment.merging(["CT_CUSTOM_WORDS": Self.customWords.joined(separator: "\n")]) { $1 }
-        // 子进程默认继承本程序的“后台低优先级”，第一次加载识别模型会慢到几十秒；明确设为用户交互级
-        p.qualityOfService = .userInitiated
+        // 子进程默认继承本程序的“后台低优先级”，第一次加载识别模型会慢到几十秒；明确设为用户交互级。
+        // 开源识别（2026-11-29）在 CPU 上跑、模型不用编译：用 utility，多跑在节能核上，别和游戏抢性能核
+        p.qualityOfService = ProcessInfo.processInfo.environment["CT_OCR_ENGINE"] == "vision" ? .userInitiated : .utility
         do { try p.run() } catch { return false }
         process = p
         busyLock.lock(); runningProcess = p; proven = false; busyLock.unlock()
@@ -180,7 +182,20 @@ final class OCRClient: @unchecked Sendable {
                 let line = pending[pending.startIndex..<nl]
                 pending = Data(pending[(nl + 1)...])
                 // 回的是 null：系统识别报错（不是“没有字”）。连着三次就换个新进程
-                guard let out = try? JSONDecoder().decode([OCRLine].self, from: Data(line)) else {
+                // 英文被吐成长得一样的俄文字母（“Anne” → “Аппе”）：整个词换回英文
+                struct Fast: Decodable { var fast: [OCRLine]; var why: String? }
+                let fast = try? JSONDecoder().decode(Fast.self, from: Data(line))
+                // 说明用的哪种识别（每个子进程第一张；开源识别出错改用系统识别时每张都有）
+                struct Tagged: Decodable { var lines: [OCRLine]; var engine: String; var why: String?; var ms: Int }
+                let tagged = try? JSONDecoder().decode(Tagged.self, from: Data(line))
+                if let t = tagged {
+                    if t.engine == "PP-OCRv5" { trace("ocr 用开源识别 PP-OCRv5（第一张 \(t.ms) ms）") }
+                    else { trace("ocr 用系统识别\(t.why.map { "：" + $0.prefix(160) } ?? "")（\(t.ms) ms）") }
+                }
+                if let f = fast, f.why != nil || Date().timeIntervalSince(Self.fastLogged) > 300 {
+                    Self.fastLogged = Date(); trace("ocr 精确识别坏了，改用快速识别（字会糙一些）\(f.why.map { "：" + $0.prefix(160) } ?? "")")
+                }
+                guard var out = tagged?.lines ?? fast?.fast ?? (try? JSONDecoder().decode([OCRLine].self, from: Data(line))) else {
                     errors += 1
                     let why = (try? JSONDecoder().decode([String: String].self, from: Data(line)))?["error"]
                     trace("ocr 系统报错：\(why ?? String(decoding: line.prefix(200), as: UTF8.self))")
@@ -191,6 +206,7 @@ final class OCRClient: @unchecked Sendable {
                     if errors >= 3 { errors = 0; stop() }
                     return nil
                 }
+                for k in out.indices { out[k].text = Latin.fix(out[k].text) }
                 ok = true; errors = 0
                 Self.gate.lock(); Self.lastError = nil; Self.gate.unlock()
                 busyLock.lock(); proven = true; failingSince = nil; busyLock.unlock()

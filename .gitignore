@@ -8,3 +8,4 @@ private/
 CLAUDE.local.md
 dist/
 !Packs/GuideMaps.mogu
+.vendor/

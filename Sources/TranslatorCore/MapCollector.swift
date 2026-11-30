@@ -239,7 +239,39 @@ public final class MapCollector {
 
     /// 导入资料（攻略整理的地图连接、朋友的 .mogu）里的图：key → (街道, 地名)。认花的标题按它纠正
     public var reference: [String: (street: String, name: String)] = [:]
+    /// 资料里每张图的门通到哪几张（标题认得太花时，只在上一张图的邻居里挑）
+    public var links: [String: [WalkedExit]] = [:]
+    /// 离开上一张图时站在哪个门上：资料里这个门通到哪张，新图就是哪张（不靠认字）
+    public static func viaDoor(x: Double?, y: Double?, exits: [WalkedExit]) -> String? {
+        guard let x else { return nil }
+        let near = exits.compactMap { e -> (String, Double)? in
+            guard let ax = e.ax else { return nil }
+            return (e.to, abs(x - ax) + (y != nil && e.ay != nil ? abs(y! - e.ay!) : 0))
+        }.sorted { $0.1 < $1.1 }
+        guard let b = near.first, b.1 < 20 else { return nil }
+        // 两个不同的门都差不多近：不猜
+        if let s = near.dropFirst().first(where: { $0.0 != b.0 }), s.1 < b.1 + 15 { return nil }
+        return b.0
+    }
+    /// 系统识别坏了退到快速识别时，小地图标题认成 “virtorirori|tiipforpstestofhpripsys”（2026-11-29）。
+    /// 刚从认得的图出来：新图只能是它的邻居（资料里的门 + 自己走过的门），在邻居里挑最像的；要明显比第二像的好才算
+    public static func nearest(street: String, name: String, among cands: [String], ref: [String: (street: String, name: String)]) -> String? {
+        let n = NavDB.norm(name), st = NavDB.norm(street)
+        guard n.count >= 6 else { return nil }
+        let scored = cands.compactMap { k -> (String, Double)? in
+            guard let m = ref[k] else { return nil }
+            let mn = NavDB.norm(m.name), ms = NavDB.norm(m.street)
+            let d = Double(Fuzzy.distance(n, mn, limit: 40)) / Double(max(n.count, mn.count))
+            let ds = Double(Fuzzy.distance(st, ms, limit: 30)) / Double(max(1, max(st.count, ms.count)))
+            return (k, d + ds * 0.3)
+        }.sorted { $0.1 < $1.1 }
+        guard let b = scored.first, b.1 < 0.55 else { return nil }
+        if scored.count > 1, scored[1].1 - b.1 < 0.12 { return nil }
+        return b.0
+    }
     /// 认花的标题 → 资料里的图：地名差不多（长名字最多错 3 个字母）、末尾编号一模一样；街道也对得上的优先；两张不同名的一样像就不猜
+    /// 最近一次按邻居猜的（给日志）：读到的 → 猜成的图
+    public var guessed: (read: String, key: String)?
     public static func snap(street: String, name: String, in ref: [String: (street: String, name: String)]) -> String? {
         let n = NavDB.norm(name), r = NavDB.roman(name), st = NavDB.norm(street)
         guard n.count >= 4 else { return nil }
@@ -276,6 +308,16 @@ public final class MapCollector {
         if maps[k] == nil, let same = maps.keys.filter({ o in o.split(separator: "|", omittingEmptySubsequences: false).last == k.split(separator: "|", omittingEmptySubsequences: false).last && k.count >= 12 && Fuzzy.distance(Array(o), Array(k), limit: 1) <= 1 }).first { k = same }
         var street = street, name = name
         if maps[k] == nil, let f = fromReference(street, name) { (k, street, name) = f }
+        // 还是认不出：在上一张图的邻居里挑最像的（读一次就算，邻居就那几张）
+        if maps[k] == nil, reference[k] == nil, let c = current {
+            let exits = (links[c] ?? []) + (maps[c]?.exits ?? [])
+            let byDoor = Self.viaDoor(x: spot?.x ?? nil, y: spot?.y ?? nil, exits: exits)
+            let cands = Array(Set(exits.map(\.to)).subtracting([c]))
+            if let g = byDoor ?? Self.nearest(street: street, name: name, among: cands, ref: reference.merging(maps.mapValues { ($0.street, $0.name) }) { a, _ in a }),
+               let m = reference[g] ?? maps[g].map({ ($0.street, $0.name) }) {
+                guessed = (name + (byDoor != nil ? "（从门的位置认出）" : "（按字最像）"), g); (k, street, name) = (g, m.0, m.1)
+            }
+        }
         // 认得的图（走过的、资料里有的）读一次就算，换图快；没见过的新名字要连着两次一样（挡住一半的残名不会稳定）
         let known = maps[k] != nil || reference[k] != nil
         guard known || reading?.print == print && reading?.key == k else { reading = (print, k); return }
@@ -333,6 +375,16 @@ public final class MapCollector {
     public func enterTitle(street: String, name: String) -> Bool {
         var k = Self.key(street, name), street = street, name = name
         if maps[k] == nil, let f = fromReference(street, name) { (k, street, name) = f }
+        // 还是认不出：在上一张图的邻居里挑最像的（读一次就算，邻居就那几张）
+        if maps[k] == nil, reference[k] == nil, let c = current {
+            let exits = (links[c] ?? []) + (maps[c]?.exits ?? [])
+            let byDoor = Self.viaDoor(x: spot?.x ?? nil, y: spot?.y ?? nil, exits: exits)
+            let cands = Array(Set(exits.map(\.to)).subtracting([c]))
+            if let g = byDoor ?? Self.nearest(street: street, name: name, among: cands, ref: reference.merging(maps.mapValues { ($0.street, $0.name) }) { a, _ in a }),
+               let m = reference[g] ?? maps[g].map({ ($0.street, $0.name) }) {
+                guessed = (name + (byDoor != nil ? "（从门的位置认出）" : "（按字最像）"), g); (k, street, name) = (g, m.0, m.1)
+            }
+        }
         if maps[k] == nil { maps[k] = WalkedMap(street: street, name: name) }
         guard k != current else { return false }
         finishEdge()

@@ -118,6 +118,28 @@ public struct QuestState: Sendable, Equatable {
 
     // MARK: 算出来
 
+    /// 同一条任务线的后一个任务，游戏里列表和标题还写前一个的名字（“Shawn the Excavator's Re…” 里其实是 Eliminate Monsters from the Site，
+    /// 正文前面先是目标那几行，卡上的标题不在开头，2026-11-29）。同一任务线里：正文里写了它的标题 +2，看到的进度名字是它要的 +1 一个；
+    /// 比现在认的那张高才换
+    static func arcSibling(_ title: String, seen: QuestSeen) -> String {
+        let mine = QuestCards.cards.first { $0.title == title }
+        guard let arc = mine?.arc ?? QuestCards.cards.first(where: { $0.arc == title })?.arc else { return title }
+        let text = seen.text.lowercased()
+        let names = seen.progress.keys.map { $0.lowercased() }
+        func score(_ c: QuestCards.Card) -> Int {
+            var n = text.contains(c.title.lowercased()) && c.title != arc ? 2 : 0
+            let wants = c.steps.compactMap { $0.what?.lowercased() }
+            n += names.filter { k in wants.contains { Fuzzy.similar($0, k, tolerance: 0.2) } }.count
+            return n
+        }
+        let sibs = QuestCards.cards.filter { $0.arc == arc }
+        guard sibs.count > 1 else { return title }
+        let cur = mine.map(score) ?? 0
+        let best = sibs.map { ($0.title, score($0)) }.max { $0.1 < $1.1 }
+        if let b = best, b.1 > cur, b.0 != title, sibs.filter({ score($0) == b.1 }).count == 1 { return b.0 }
+        return title
+    }
+
     /// 任务卡 + 看到的 → 任务状态。names：见过的 NPC 名字（从正文读“交给谁”用）
     public static func make(_ seen: QuestSeen, names: [String] = []) -> QuestState {
         // 正文开头就是卡上的标题：以它为准。任务窗口左边列表里写的常是任务线的名字（截断的 “Mrs. Ming Ming's Secon…”），
@@ -126,7 +148,8 @@ public struct QuestState: Sendable, Equatable {
         var body = seen.text.trimmingCharacters(in: .whitespaces)
         let head = seen.title.trimmingCharacters(in: .whitespaces)
         if !head.isEmpty, body.lowercased().hasPrefix(head.lowercased()) { body = String(body.dropFirst(head.count)).trimmingCharacters(in: .whitespaces) }
-        let title = QuestCards.current(in: body) ?? QuestCards.current(in: seen.text) ?? QuestCards.titleSnap.fix(seen.title) ?? QuestCards.title(prefix: seen.title) ?? QuestCards.title(in: seen.title) ?? QuestCards.title(in: seen.text) ?? seen.title
+        var title = QuestCards.current(in: body) ?? QuestCards.current(in: seen.text) ?? QuestCards.titleSnap.fix(seen.title) ?? QuestCards.title(prefix: seen.title) ?? QuestCards.title(in: seen.title) ?? QuestCards.title(in: seen.text) ?? seen.title
+        title = Self.arcSibling(title, seen: seen)
         var same = QuestCards.forJob(QuestCards.cards.filter { $0.title == title })
         // 同名好几个版本、各要不同的东西（Donating to Henesys 有 17 个）：看到了进度就只留对得上的那几个，别把 17 样全算成要交的
         if same.count > 1, !seen.progress.isEmpty {
@@ -163,6 +186,8 @@ public struct QuestState: Sendable, Equatable {
             let maps = s.where ?? s.huntAt?.values.first ?? QuestCards.spots[w] ?? []
             var step = QuestStep(kind: kind, what: w, need: s.n, from: s.from ?? QuestTips.fromAll[w].map { [$0] } ?? [], maps: maps, src: .card)
             step.given = s.got
+            // 谁掉是从任务说明句子里读的（OSMS 没有掉落）：界面写“（推测）”
+            if s.fromWhy == "任务说明" { step.fromGuess = true }
             st.steps.append(step)
         }
         // 卡上没有步骤：自己写的经验里要的东西
@@ -189,6 +214,12 @@ public struct QuestState: Sendable, Equatable {
         // 接任务时给的、上一个任务给的：接了就在背包里（没看到进度时当作有了）
         if st.accepted == .yes { for i in st.steps.indices where st.steps[i].given != nil && st.steps[i].have == nil { st.steps[i].have = st.steps[i].need } }
         // 收集的东西资料里没写谁掉：多半是这个任务要打的怪掉的（任务正文常写“被 X 偷走了”），标推测
+        // 经验里写了谁掉（items 的 mobs）、任务正文里写了 “from Ghost Stumps”：用它们（不算推测）
+        let textMobs = QuestTips.dropMobs(text: seen.text)
+        for i in st.steps.indices where st.steps[i].kind == .collect && st.steps[i].given == nil {
+            if st.steps[i].from.isEmpty || st.steps[i].from.count == 1 && QuestTips.dropMobs(st.steps[i].what).count > 1 { st.steps[i].from = QuestTips.dropMobs(st.steps[i].what) }
+            if st.steps[i].from.isEmpty, st.steps.filter({ $0.kind == .collect }).count == 1 { st.steps[i].from = textMobs }
+        }
         let killMobs = st.steps.filter { $0.kind == .kill }.map(\.what)
         for i in st.steps.indices where st.steps[i].kind == .collect && st.steps[i].from.isEmpty && st.steps[i].given == nil && !killMobs.isEmpty {
             st.steps[i].from = killMobs; st.steps[i].fromGuess = true

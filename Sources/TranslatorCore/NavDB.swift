@@ -72,11 +72,27 @@ public final class NavDB: @unchecked Sendable {
         for o in objectives {
             let n = o.count.split(separator: "/").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
             guard n.count == 2, n[1] > 0 else { continue }
-            if QuestHelper.plausible(o.name), let c = QuestCore.canonical(o.name, needs: needs) { out[c] = n }
+            if QuestHelper.plausible(o.name), let c = QuestCore.canonical(o.name, needs: needs) { out[c] = Self.refit(n, wants: QuestCards.counts(c)) }
         }
         return out
     }
 
+
+    /// 要几个和任务卡对不上：斜杠认错了位置（“77/20” 读成 “7/720”）。把数字连起来重新切，切出来要几个正好是卡上数的那一种才用；
+    /// 先试不丢字的切法，没有再试把中间一个 7/1 当成斜杠的。几种都行、都不行就原样
+    public static func refit(_ n: [Int], wants: [Int]) -> [Int] {
+        guard n.count == 2, !wants.isEmpty, !wants.contains(n[1]) else { return n }
+        let d = Array(String(n[0]) + String(n[1]))
+        func fits(_ a: [Character], _ b: [Character]) -> [Int]? {
+            guard !a.isEmpty, !b.isEmpty, b.first != "0" || b.count == 1, let x = Int(String(a)), let y = Int(String(b)), wants.contains(y), x <= 9999 else { return nil }
+            return [x, y]
+        }
+        let plain = (1..<d.count).compactMap { fits(Array(d[..<$0]), Array(d[$0...])) }
+        if plain.count == 1 { return plain[0] }
+        guard plain.isEmpty else { return n }
+        let cut = (1..<max(1, d.count - 1)).filter { "71".contains(d[$0]) }.compactMap { fits(Array(d[..<$0]), Array(d[($0 + 1)...])) }
+        return cut.count == 1 ? cut[0] : n
+    }
 
     /// 这个目标要打哪种怪（打怪目标就是它；交物品的按物品名开头猜：Blue Mushroom Cap → Blue Mushroom）
     public func mob(forObjective name: String, target t: NavTarget) -> String? {

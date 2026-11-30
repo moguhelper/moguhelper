@@ -76,6 +76,8 @@ final class NavModel: ObservableObject {
     }
     /// 正在做的任务（追踪框、任务窗口看到的，英文标题）
     var activeTitles: [String] { book.open.map { $0.target.enTitle ?? $0.target.title } }
+    /// 正在做的任务在任务窗口里读到的英文（对话选项推答案用，只在本机）
+    var questTexts: [String] { ([target?.en] + book.open.map { $0.target.en }).compactMap { $0 } }
     /// 推荐的打怪图、能接的任务：等级、所在的图、正在做的任务变了才重算，最多 20 秒一次
     var plan: (spots: [LevelPlan.Spot], picks: [QuestPlanner.Pick]) {
         guard let lv = myLevel(), let pack = packNow?() else { return ([], []) }
@@ -172,7 +174,7 @@ final class NavModel: ObservableObject {
     func setProgress(_ objectives: [(name: String, count: String)], sure: Bool = true) {
         guard let t = target else { return }
         // 观察日志（回放测试用）：一行 JSON，只有文字
-        if let d = try? JSONSerialization.data(withJSONObject: ["src": sure ? "任务窗口" : "追踪框", "quest": tipTitle ?? t.title, "obj": objectives.map { [$0.name, $0.count] }], options: [.sortedKeys]), let j = String(data: d, encoding: .utf8) { trace("obs: \(j)") }
+        if let d = try? JSONSerialization.data(withJSONObject: ["src": sure ? "任务窗口" : "追踪框", "quest": t.title, "obj": objectives.map { [$0.name, $0.count] }], options: [.sortedKeys]), let j = String(data: d, encoding: .utf8) { trace("obs: \(j)") }
         var read = NavDB.shared.progress(objectives, target: t)
         if !sure { read = progressGuard.accept(read, now: progress) }
         // 追踪框里的数涨了：告诉走图记录（公开版记“这张图有这种怪”）
@@ -378,7 +380,9 @@ final class NavModel: ObservableObject {
         if t != nil, t?.title == target?.title, target?.accepted == true, t?.accepted == nil { t?.accepted = true; t?.notStarted = false }
         guard t != target else { return }
         let same = t != nil && !other && t?.title == target?.title && t?.notStarted == target?.notStarted && t?.mobs == target?.mobs
-        if t != nil, closed { closed = false; UserDefaults.standard.set(false, forKey: "navClosed") }
+        // 关掉的就是这个任务、任务窗口从关之前一直开着：不自己打开（关了任务窗口再打开 = 自己想看，照常打开）
+        if let t, closed, t.title == closedTitle, !questWindowReopened { return }
+        if t != nil, closed { trace("nav: 任务助手重新打开（\(t!.title)）"); closed = false; closedTitle = nil; questWindowReopened = false; UserDefaults.standard.set(false, forKey: "navClosed"); UserDefaults.standard.set(nil, forKey: "navClosedTitle") }
         target = t
         UserDefaults.standard.set(t.flatMap { try? JSONEncoder().encode($0) }, forKey: "navTarget")
         // 任务窗口里看得到全部目标（part）：不在里面的进度是别的任务留下的，去掉
@@ -431,9 +435,38 @@ final class NavModel: ObservableObject {
     private var helperLog = ""
     /// 用户点 × 结束导航后，不自动从追踪里再选上（打开任务详情才重新开始）
     private var closed = UserDefaults.standard.bool(forKey: "navClosed")
-    func close() { closed = true; UserDefaults.standard.set(true, forKey: "navClosed"); if target == nil { objectWillChange.send(); onQuestChange?() }; setTarget(nil) }
+    /// 关掉任务助手（用户点 ✕）：箭头、自己点的升级目标一起停；游戏里追踪框、任务窗口还是这个任务也不再自己打开，
+    /// 换成别的任务、或在任务窗口里点了别的任务才重新出来（2026-11-29 用户：关了导航还在，让我去别处）
+    @Published private(set) var closedTitle: String? = UserDefaults.standard.string(forKey: "navClosedTitle")
+    private var closedTarget: NavTarget?
+    func close() {
+        trace("nav: 用户关了任务助手（\(target?.title ?? "没有任务")），停止带路")
+        closedTitle = target?.title; closedTarget = target; UserDefaults.standard.set(closedTitle, forKey: "navClosedTitle")
+        closed = true; UserDefaults.standard.set(true, forKey: "navClosed")
+        questWindowReopened = false
+        planGoal = nil
+        if target == nil { objectWillChange.send(); onQuestChange?() }
+        setTarget(nil)
+        setWalk(goal: nil)
+    }
+    /// 关掉任务助手以后，游戏里的任务窗口关过：再打开时照常显示任务助手（2026-11-29 用户：又打开任务了怎么不切回来）
+    private var questWindowReopened = false
+    func questWindowClosed() {
+        guard closed, closedTitle != nil, !questWindowReopened else { return }
+        questWindowReopened = true
+        trace("nav: 任务窗口关了，下次打开任务就重新显示任务助手")
+    }
+    /// 升级助手里点“重新打开”
+    func reopen() {
+        guard let t = closedTarget ?? closedTitle.map({ NavTarget(title: $0) }) else { return }
+        trace("nav: 用户重新打开任务助手（\(t.title)）")
+        closedTitle = nil; closedTarget = nil; UserDefaults.standard.set(nil, forKey: "navClosedTitle")
+        setTarget(t)
+    }
 
     /// 每 3 秒：看右上角的 Quest Helper（玩家可能把它往下挪，躲开 buff 图标：范围放大到右边上半截，靠标题认），更新进度；没在导航时自动导航第一个追踪的任务
+    /// 带路的任务在追踪框里出现过（标题）、之后连着几次没看到
+    private var trackerHad: String?, trackerGone = 0
     func helperTick(locator: GameWindowLocator, g: GameWindowInfo, client: OCRClient) async {
         loadBook()
         guard !helperBusy, target != nil || !closed else { return }
@@ -454,6 +487,24 @@ final class NavModel: ObservableObject {
         if target != nil,
            let it = items.first(where: { it in it.objectives.contains { x in progress[x.name].map { $0.count == 2 && "\($0[1])" == x.count.split(separator: "/").last.map(String.init) } ?? false } }) {
             setProgress(it.objectives, sure: false)
+        }
+        // 带路的任务从追踪框里没了（交了、放弃了），追踪框里只剩一个任务：换成它（2026-11-29 交了 Shawn 接了 Eliminate Monsters，任务助手还停在 Shawn）
+        if let t = target, !items.isEmpty {
+            let tracked = items.filter { !$0.objectives.isEmpty }
+            let here = items.contains { it in Fuzzy.similar(it.title.lowercased(), t.title.lowercased(), tolerance: 0.25) || t.title.lowercased().hasPrefix(it.title.lowercased().replacingOccurrences(of: ".", with: "")) }
+            if here { trackerHad = t.title; trackerGone = 0 }
+            else if trackerHad == t.title {
+                trackerGone += 1
+                if trackerGone >= 2, tracked.count == 1 {
+                    let q = QuestState.make(QuestSeen(title: tracked[0].title, accepted: true))
+                    if q.cardId != nil, q.title != t.title {
+                        trace("nav: 追踪框里没有 \(t.title) 了（交了或放弃），换成追踪的 \(q.title)")
+                        var nt = NavTarget(title: q.title); nt.accepted = true
+                        trackerHad = nil; trackerGone = 0
+                        setTarget(nt); setProgress(tracked[0].objectives, sure: false)
+                    }
+                }
+            }
         }
         // 追踪里的都是接了的：记进清单（现在导航的由下面处理）
         for it in items where !it.objectives.isEmpty {
@@ -612,13 +663,8 @@ struct NavCard: View {
     /// 面板放不下：步骤只留两行，去掉次要的几行
     var tight = false
     var smallMobs = false
-    /// 标题条右边的关闭
-    private var bar: some View {
-        Button { model.close() } label: {
-            Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                .frame(width: 22, height: MapleCardView.strip).contentShape(Rectangle())
-        }.buttonStyle(.plain).help("结束导航").frame(height: MapleCardView.strip)
-    }
+    /// 标题条右边：任务助手 / 升级助手 切换（用户定 2026-11-29，代替原来的 ✕）
+    private var bar: some View { HelperSwitch(model: model, quest: true) }
     var body: some View {
         if !model.choices.isEmpty {
             // 正在选：先换成选项，选完变回任务
@@ -633,7 +679,7 @@ struct NavCard: View {
         } else if let g = model.stage {
             StageCard(model: model, guide: g)
         } else if let q = model.target {
-            WidgetCard(title: "任务助手 · \(model.tipTitle ?? q.title)") {
+            WidgetCard(title: "任务助手 · \(q.title)", reserve: 130) {
                 // 放不下就换行（按钮多了会挤成“已接 ✓ Chief…”）
                 if let qs = model.quest { questButtons(q, qs) }
                 if !tight, let s = model.walkHere?() { Text("现在在 " + MapNames.show(s) + (model.hereIsTown?() == true ? "（城镇）" : "")).font(.system(size: 10)).foregroundStyle(Color.mSub).lineLimit(1) }
@@ -677,7 +723,7 @@ struct NavCard: View {
             let done = q.steps.filter { $0.done == .yes }.count
             let doing = model.goal.isStep
             let st: NavModel.State = !q.steps.isEmpty && done == q.steps.count ? .done : q.accepted == .yes ? .doing : .todo
-            stage(q.talkOnly ? "要做：说话就行" + (q.accepted == .yes ? " ✓" : "") : q.steps.isEmpty ? "要做什么：资料里没写" : "要做 \(done)/\(q.steps.count)" + (st == .done ? " ✓" : ""), on: doing, q.talkOnly && q.accepted == .yes ? .done : st) {
+            stage(q.talkOnly ? "要做：说话就行" + (q.accepted == .yes ? " ✓" : "") : q.steps.isEmpty ? "要做什么：资料里没写" : (q.steps.count == 1 && q.steps[0].need != nil ? "要做 \(q.steps[0].have.map(String.init) ?? "?")/\(q.steps[0].need!)" : "要做 \(done)/\(q.steps.count) 项") + (st == .done ? " ✓" : ""), on: doing, q.talkOnly && q.accepted == .yes ? .done : st) {
                 if let s = q.steps.first(where: { $0.done != .yes }) ?? q.steps.first { model.pick(model.goal(of: s)) }
             }
             if let f = q.turnIn {
@@ -863,7 +909,7 @@ struct LevelCard: View {
     var tight = false
     var body: some View {
         let p = model.plan
-        WidgetCard(title: "升级助手 · Lv \(level)") {
+        WidgetCard(title: "升级助手 · Lv \(level)", reserve: 130) {
             if p.spots.isEmpty && p.picks.isEmpty {
                 Text("还没有地图资料，走两步再看").font(.system(size: 10)).foregroundStyle(Color.mSub)
             }
@@ -890,6 +936,7 @@ struct LevelCard: View {
                 }
             }
         }
+        .overlay(alignment: .topTrailing) { HelperSwitch(model: model, quest: false) }
         .padding(.horizontal, 8).padding(.top, 5)
     }
     private func row(_ t: String, on: Bool, _ act: @escaping () -> Void) -> some View {
@@ -900,5 +947,25 @@ struct LevelCard: View {
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }.contentShape(Rectangle())
         }.buttonStyle(.plain).help(on ? "再点一下不带路" : "点一下带路过去")
+    }
+}
+
+/// 任务助手、升级助手两个按钮（像聊天翻译标题条上的按钮）：点“升级助手”= 关掉任务助手、停止带路；点“任务助手”= 回到关掉的那个任务
+struct HelperSwitch: View {
+    @ObservedObject var model: NavModel
+    /// 现在显示的是任务助手
+    let quest: Bool
+    var body: some View {
+        HStack(spacing: 4) {
+            tab("任务助手", on: quest, enabled: quest || model.closedTitle != nil) { if !quest { model.reopen() } }
+                .help(quest || model.closedTitle != nil ? "看任务" : "还没有任务：在游戏里打开任务窗口点一个任务")
+            tab("升级助手", on: !quest, enabled: true) { if quest { model.close() } }
+                .help("去哪打怪升级（会停掉任务的带路）")
+        }
+        .padding(.trailing, 6).frame(height: MapleCardView.strip)
+    }
+    private func tab(_ t: String, on: Bool, enabled: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { MapleButtonLabel(title: t, pressed: on) }
+            .buttonStyle(.plain).opacity(enabled ? 1 : 0.45).disabled(!enabled || on)
     }
 }

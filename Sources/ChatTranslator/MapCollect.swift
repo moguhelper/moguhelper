@@ -39,7 +39,8 @@ final class MapCollectModel: ObservableObject {
         if collector.npcSpots.isEmpty { let v = n(); if !v.isEmpty { collector.npcSpots = v; trace("collect: 资料里有 NPC 位置的图 \(v.count) 张（绿点对 NPC 定位）") } }
     }
     private var anchorLog = ""
-    func setReference(_ l: [(String, (String, String))], widths: @autoclosure () -> [String: Double] = [:], heights: @autoclosure () -> [String: Double] = [:]) {
+    func setReference(_ l: [(String, (String, String))], widths: @autoclosure () -> [String: Double] = [:], heights: @autoclosure () -> [String: Double] = [:], links: @autoclosure () -> [String: [WalkedExit]] = [:]) {
+        if collector.links.isEmpty { let v = links(); if !v.isEmpty { collector.links = v; trace("collect: 资料里的门连接 \(v.count) 张图（标题认花了按相邻的图猜）") } }
         if let s = collector.learnedSx { trace("collect: \(s.k) 整图比画面多 \(Int(s.v)) 点（自己走出来的；资料推的 \(s.hint.map { String(Int($0)) } ?? "无")）"); collector.learnedSx = nil }
         // 宽度要单独补：参考图可能先从别处设好了（21:30 那版因此一直没用上）
         if collector.widths.isEmpty { let w = widths(); if !w.isEmpty { collector.widths = w; trace("collect: 资料里有整图宽度的图 \(w.count) 张") } }
@@ -242,7 +243,10 @@ final class MapCollectModel: ObservableObject {
                 // 子进程忙（在读经验、金币）返回空：不算一次，下一下再试
                 if let l = await withTimeout(3, { client.recognize(c) }) {
                     ocrTries += 1; titleReads += 1
-                    if let t = MapCollector.parseTitle(l) { collector.setTitle(s.titlePrint, street: t.street, name: t.name) }
+                    if let t = MapCollector.parseTitle(l) {
+                        collector.setTitle(s.titlePrint, street: t.street, name: t.name)
+                        if let g = collector.guessed { trace("collect: 标题认花了「\(g.read)」，按相邻的图猜是 \(g.key)"); collector.guessed = nil }
+                    }
                     else if ocrTries == 6 { trace("collect: 标题认了 6 次没认出 \(l.map(\.text))") }
                 }
             }

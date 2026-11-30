@@ -218,6 +218,9 @@ public enum WalkNav {
         for m in re.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
             guard let r = Range(m.range(at: 2), in: text) else { continue }
             let w = text[r].replacingOccurrences(of: "^the ", with: "", options: .regularExpression).replacingOccurrences(of: "['’]s$", with: "", options: .regularExpression)
+            // 复数的怪名（Ghost Stumps）、一串图的统称（Excavation Sites → Excavation Site I/II/III）不算没见过
+            let one = w.hasSuffix("s") ? String(w.dropLast()) : w
+            if MobIndex.isMob(w) || MobIndex.isMob(one) || seen.contains(one) || seen.contains(where: { $0.hasPrefix(one + " ") }) { continue }
             if w.count >= 4, !seen.contains(w), !out.contains(w), !["Maple", "Level", "Quest"].contains(w) { out.append(w) }
         }
         return Array(out.prefix(3))

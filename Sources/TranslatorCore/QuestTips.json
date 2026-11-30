@@ -458,6 +458,157 @@
      "pick": "croco"
     }
    ]
+  },
+  {
+   "npc": "Anne",
+   "ids": [],
+   "keys": {},
+   "answers": [
+    {
+     "ask": [
+      "can i",
+      "help you"
+     ],
+     "pick": "your mom"
+    },
+    {
+     "ask": [
+      "mom sent you here"
+     ],
+     "pick": "stuffed drake skull"
+    },
+    {
+     "ask": [
+      "what's her name"
+     ],
+     "pick": "betty"
+    },
+    {
+     "ask": [
+      "where did you meet my mom"
+     ],
+     "pick": "ellinia"
+    },
+    {
+     "ask": [
+      "color of her shoes"
+     ],
+     "pick": "red"
+    },
+    {
+     "ask": [
+      "color of the book"
+     ],
+     "pick": "blue"
+    },
+    {
+     "ask": [
+      "color",
+      "earrings"
+     ],
+     "pick": "yellow"
+    }
+   ],
+   "src": "Research on Animal Fossils 交任务时的七题，答案按 MeowDB 任务页（meowdb.com/msclassic/quest-tracker/10408）核对，2026-11-29"
+  },
+  {
+   "npc": "Chief Stan",
+   "ids": [],
+   "keys": {},
+   "answers": [
+    {
+     "ask": [
+      "don't think",
+      "met"
+     ],
+     "pick": "here on alex"
+    },
+    {
+     "ask": [
+      "no longer have a son"
+     ],
+     "pick": "cut it out"
+    },
+    {
+     "ask": [
+      "how's alex doing"
+     ],
+     "pick": "ask alex yourself"
+    },
+    {
+     "ask": [
+      "what do you think of me"
+     ],
+     "pick": "warm person"
+    },
+    {
+     "ask": [
+      "losing face"
+     ],
+     "pick": "mother passed away"
+    }
+   ],
+   "src": "答案按 MeowDB 任务页核对（meowdb.com/msclassic/quest-tracker/10301），2026-11-29"
+  },
+  {
+   "npc": "Wing the Fairy",
+   "ids": [],
+   "keys": {},
+   "answers": [
+    {
+     "ask": [
+      "nothing to say to you"
+     ],
+     "pick": "about the flying medicine"
+    },
+    {
+     "ask": [
+      "how does a human like you know"
+     ],
+     "pick": "really need that medicine"
+    },
+    {
+     "ask": [
+      "not a kid"
+     ],
+     "pick": "if not for icarus"
+    },
+    {
+     "ask": [
+      "leaves are dry"
+     ],
+     "pick": "look fine to me"
+    }
+   ],
+   "src": "答案按 MeowDB 任务页核对（meowdb.com/msclassic/quest-tracker/10320），2026-11-29"
+  },
+  {
+   "npc": "Kriel the Fairy",
+   "ids": [],
+   "keys": {},
+   "answers": [
+    {
+     "ask": [
+      "what do you want from me"
+     ],
+     "pick": "i need fairy dust"
+    }
+   ],
+   "src": "答案按 MeowDB 任务页核对（meowdb.com/msclassic/quest-tracker/12118），2026-11-29"
+  },
+  {
+   "npc": "Winston",
+   "ids": [],
+   "keys": {},
+   "answers": [
+    {
+     "ask": [
+      "rumors about the ghost tree"
+     ],
+     "pick": "ghosts don't exist"
+    }
+   ],
+   "src": "答案按 MeowDB 任务页核对（meowdb.com/msclassic/quest-tracker/10414），2026-11-29"
   }
  ],
  "rides": [

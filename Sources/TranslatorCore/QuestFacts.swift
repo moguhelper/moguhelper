@@ -8,11 +8,11 @@ public enum Tri: String, Sendable, Equatable { case yes, no, unknown }
 
 /// 一个 NPC 结论和它的来源
 public struct NpcFact: Sendable, Equatable {
-    public enum Source: String, Sendable { case seen = "自己看到的", own = "自己写的经验", card = "任务卡", text = "任务正文", chain = "按任务线推的" }
+    public enum Source: String, Sendable { case seen = "自己看到的", own = "自己写的经验", card = "任务卡", cardGuess = "任务说明推的", text = "任务正文", chain = "按任务线推的" }
     public var npc: String, place: String?, src: Source
     public init(npc: String, place: String? = nil, src: Source) { self.npc = npc; self.place = place; self.src = src }
     /// 任务线推出来的没核实：界面上写“可能”
-    public var sure: Bool { src != .chain }
+    public var sure: Bool { src != .chain && src != .cardGuess }
     public var label: String { npc + (place.map { "（\($0)）" } ?? "") }
 }
 
@@ -24,7 +24,7 @@ public enum QuestFacts {
         let n = QuestTips.match(text, items)
         let title = n?.card.flatMap { QuestCards.card($0)?.title } ?? QuestCards.title(in: text) ?? n?.title
         if let title, let who = TurnInBook.shared.endNpc(title) { return NpcFact(npc: who, place: n?.npc == who ? n?.town : nil, src: .seen) }
-        if let n, let who = n.npc { return NpcFact(npc: who, place: n.town, src: n.card == nil ? .own : .card) }
+        if let n, let who = n.npc { return NpcFact(npc: who, place: n.town, src: n.card == nil ? .own : n.sure == false ? .cardGuess : .card) }
         if let who = WalkNav.endNpc(text: text, names: names) { return NpcFact(npc: who, src: .text) }
         if let id = n?.card, let c = QuestCards.card(id), c.steps.isEmpty, let p = QuestCards.chainNext(c), let who = p.npc {
             return NpcFact(npc: who, place: p.place, src: .chain)

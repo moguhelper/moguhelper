@@ -10,14 +10,23 @@ case "$MODE" in
   test)     FINAL=build/test/MoguHelper.app; ID=app.moguhelper.test ;;
   *) echo "用法: $0 [test|dist]"; exit 1 ;;
 esac
+# 开源识别的运行库和模型（不进仓库，没有就下载，sha256 核对）
+./tools/get-ocr.sh
 swift build -c release --product ChatTranslator
 swift build -c release --product ocr-helper
 # 先在旁边打包、签好名再换进去：旧版还在运行时直接改它的文件，系统会当成没授权的新程序，弹“想要录制屏幕”
 APP=build/.stage/MoguHelper.app
 rm -rf build/.stage
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$(dirname "$FINAL")"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/OCRModels" "$APP/Contents/Frameworks" "$(dirname "$FINAL")"
 cp .build/release/ChatTranslator "$APP/Contents/MacOS/ChatTranslator"
 cp .build/release/ocr-helper "$APP/Contents/MacOS/ocr-helper"
+# 开源识别：ONNX Runtime（MIT）放 Frameworks；PP-OCRv5 模型（Apache 2.0）和各自的许可放 Resources/OCRModels
+cp .vendor/onnxruntime/lib/libonnxruntime.1.dylib "$APP/Contents/Frameworks/"
+for f in det.onnx rec.onnx LICENSE-Apache-2.0.txt; do cp ".vendor/ocr-models/$f" "$APP/Contents/Resources/OCRModels/$f"; done
+cp .vendor/onnxruntime/LICENSE.txt "$APP/Contents/Resources/OCRModels/onnxruntime-LICENSE.txt"
+cp .vendor/onnxruntime/ThirdPartyNotices.txt "$APP/Contents/Resources/OCRModels/onnxruntime-ThirdPartyNotices.txt"
+# 开发时用的库路径（本机文件夹）不带进 app
+install_name_tool -delete_rpath "$(pwd)/.vendor/onnxruntime/lib" "$APP/Contents/MacOS/ocr-helper" 2>/dev/null || true
 # 发给别人的：去掉调试信息（里面有本机文件夹路径）
 if [ "$MODE" = dist ]; then strip -S -x "$APP/Contents/MacOS/ChatTranslator" "$APP/Contents/MacOS/ocr-helper" 2>/dev/null; fi
 for f in Glossary Slang QuestNames QuestTips Glyphs; do cp Sources/TranslatorCore/$f.json "$APP/Contents/Resources/$f.json"; done
@@ -60,6 +69,7 @@ PLIST
 [ -f signing/sign.sh ] && source signing/sign.sh
 KCARG=("${KCARG[@]}")
 SIGN="${SIGN_ID:--}"
+codesign --force "${KCARG[@]}" --sign "$SIGN" "$APP/Contents/Frameworks/libonnxruntime.1.dylib"
 codesign --force "${KCARG[@]}" --sign "$SIGN" --identifier $ID.ocr-helper "$APP/Contents/MacOS/ocr-helper"
 codesign --force "${KCARG[@]}" --sign "$SIGN" --identifier $ID "$APP"
 codesign --verify --strict "$APP"
@@ -73,9 +83,21 @@ codesign --verify --strict "$APP"
         cmp -s "$f" "Packs/$n" || { echo "❌ $n 不是仓库里的"; exit 1; } ;;
       Glossary.json|Slang.json|QuestNames.json|QuestTips.json|Glyphs.json)
         cmp -s "$f" "Sources/TranslatorCore/$n" || { echo "❌ $n 不是仓库里的"; exit 1; } ;;
+      OCRModels) ;;
       *) echo "❌ 公开版里不该有 $n"; exit 1 ;;
     esac
   done
+  for f in "$APP"/Contents/Resources/OCRModels/*; do
+    n=$(basename "$f")
+    case "$n" in
+      det.onnx|rec.onnx|LICENSE-Apache-2.0.txt) cmp -s "$f" ".vendor/ocr-models/$n" || { echo "❌ $n 不对"; exit 1; } ;;
+      onnxruntime-LICENSE.txt) cmp -s "$f" .vendor/onnxruntime/LICENSE.txt || { echo "❌ $n 不对"; exit 1; } ;;
+      onnxruntime-ThirdPartyNotices.txt) cmp -s "$f" .vendor/onnxruntime/ThirdPartyNotices.txt || { echo "❌ $n 不对"; exit 1; } ;;
+      *) echo "❌ 公开版里不该有 OCRModels/$n"; exit 1 ;;
+    esac
+  done
+  [ "$(ls "$APP/Contents/Frameworks")" = "libonnxruntime.1.dylib" ] || { echo "❌ Frameworks 里只能有 libonnxruntime"; exit 1; }
+  otool -l "$APP/Contents/MacOS/ocr-helper" | grep -q "$(pwd)" && { echo "❌ ocr-helper 里还有本机路径"; exit 1; }
 }
 rm -rf "$FINAL"; mv "$APP" "$FINAL"; rm -rf build/.stage
 touch "$FINAL"   # 让访达刷新图标

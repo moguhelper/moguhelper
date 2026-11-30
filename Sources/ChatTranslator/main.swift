@@ -76,6 +76,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     private func npcHide() { npcShown = false; nav.setChoices([]) }
     private func npcShow(_ e: [Entry]) { npcShown = true; nav.setChoices(e) }
     private var npcFp = 0
+    private var npcMisses = 0
     private var npcRect: CGRect? = nil
     private var npcCache: [Int: [Entry]] = [:]
     private let questMerger = QuestScrollMerger()
@@ -123,6 +124,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // 启动一分钟后在后台把物品图标全下到本机（只第一次要下；已有的跳过）
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { IconStore.shared.prefetchAll() }
         do { glossary = try Glossary.load() } catch { fatalError("词表加载失败：\(error)") }
         OCRClient.customWords = glossary.customWords
         translator = ChatTranslator(glossary: glossary)
@@ -353,7 +356,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         nav.autoWalk()
         mapCollect.setReference(packStore.packs.flatMap { $0.pack.maps.map { ($0.key, ($0.value.street, $0.value.name)) } },
                                 widths: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.keys.compactMap { k in pk.pack.width(k).map { (k, $0) } } }, uniquingKeysWith: { a, _ in a }),
-                                heights: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.compactMap { k, m in m.mh.map { (k, $0) } } }, uniquingKeysWith: { a, _ in a }))
+                                heights: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.compactMap { k, m in m.mh.map { (k, $0) } } }, uniquingKeysWith: { a, _ in a }),
+                                links: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.map { ($0.key, $0.value.exits) } }, uniquingKeysWith: { $0 + $1 }))
         // 参照物只用资料原样的位置（自己记下的可能是按滚动推错的）；只在第一次算
         let ref = refPack
         mapCollect.setDoors(Dictionary(uniqueKeysWithValues: ref.maps.compactMap { k, m in
@@ -660,6 +664,16 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// 关掉之后，正在翻译的那一次别再显示
     private var questStopped: Bool { paused || !questEnabled }
     private var npcTalk: (name: String, t: Date)?
+    /// 这个 NPC 的对话菜单上列的任务（推答案看哪张卡）
+    private var npcMenu: (npc: String, titles: [String], t: Date)?
+    private var questPend: (key: String, t: Date)?
+    /// 任务窗口里看到的任务要不要换上去：和现在的一样就换；不一样的要连着两次（0.8 秒以上）看到同一个
+    private func questSteady(_ t: NavTarget) -> Bool {
+        let k = t.enTitle ?? t.title
+        if let c = nav.target, (c.enTitle ?? c.title) == k { questPend = nil; return true }
+        if let p = questPend, p.key == k { if Date().timeIntervalSince(p.t) >= 0.8 { questPend = nil; return true }; return false }
+        questPend = (k, Date()); return false
+    }
     static let turnInURL = dataDir.appendingPathComponent("turnins.json")
     /// 对话框里列着的任务：(Completable) = 交给这个 NPC，(Available) = 找他接。记进 turnins.json，任务助手“交给谁”优先用它
     private func noteTurnIns(_ options: [String], npc: String) {
@@ -702,10 +716,10 @@ final class AppController: NSObject, NSApplicationDelegate {
         if let d = try? JSONEncoder().encode(quiz) { try? d.write(to: Self.quizURL, options: .atomic) }
     }
     /// 换到新的一页：结算上一题
-    private func npcShowPage(_ p: NpcPage) {
-        npcPage = p; npcSeen = true; npcSelLog = -1; npcPicked = false; npcAnswered = false; npcGone = 0
+    private func npcShowPage(_ p: NpcPage, backed: Int? = nil) {
+        npcPage = p; npcSeen = true; npcSelLog = -1; npcPicked = false; npcAnswered = false; npcGone = 0; npcSelRef = nil; npcSelFrozen = false
         trace("npc: 一页 选项\(p.options.count) 问答\(npcQuiz(p)) \(p.body.prefix(80))")
-        if quiz.page(p.body, options: p.options, quiz: npcQuiz(p)) {
+        if quiz.page(p.body, options: p.options, quiz: npcQuiz(p), backed: backed ?? p.answer) {
             npcSave()
             trace("npc: 记下选择 → \(p.body.prefix(40))")
         }
@@ -740,6 +754,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         return n > 30
     }
     private var npcSelBusy = false, npcSelLog = -1
+    /// 这页箭头那一列第一次的样子（看换没换页）；换页了就不再更新选的是哪个
+    private var npcSelRef: [UInt8]?, npcSelFrozen = false
     /// 鼠标最后停的地方像是在选（选项、NEXT 按钮）；上一次的位置
     private var npcPicked = false, npcAnswered = false, npcGone = 0
     /// 每个选项的标记：自己选错过的 ✗；核实过的答案、自己选对过的 ✓
@@ -747,6 +763,13 @@ final class AppController: NSObject, NSApplicationDelegate {
         var m = quiz.marks(p.body, options: p.options)
         if let a = p.answer { m = m.filter { $0.value == .wrong }; m[a] = .right }
         return m
+    }
+    private static let npcTalking = [Entry(original: "", chinese: "NPC 在说话（这一页没有选项，按 NEXT 继续）", color: Maple.sub)]
+    private static func npcMarkText(_ m: QuizMemory.Mark?) -> String {
+        switch m { case .right: return "  ✓ 选这个"; case .wrong: return "  ✗ 上次选错"; case .tryThis: return "  → 试这个（之前整串没过，按顺序换着试）"; case nil: return "" }
+    }
+    private static func npcMarkColor(_ m: QuizMemory.Mark?) -> NSColor {
+        switch m { case .right: return Maple.done; case .wrong: return Maple.red; case .tryThis: return Maple.warn; case nil: return Maple.text }
     }
     private static func npcAnswer(_ k: Int) -> Entry { Entry(original: "", chinese: "答案：选第 \(k + 1) 个", color: Maple.done) }
     /// 缓存里的选项换上现在的对错标记
@@ -756,8 +779,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         // 上面的“答案”行也按现在的来
         let head = items[..<first].filter { !$0.chinese.hasPrefix("答案：") } + (marks.first { $0.value == .right }.map { [Self.npcAnswer($0.key)] } ?? [])
         return head + items[first...].enumerated().map { k, e in
-            let m = marks[k], base = e.chinese.components(separatedBy: "  ✓ 选这个").first!.components(separatedBy: "  ✗ 上次").first!
-            return Entry(original: e.original, chinese: base + (m == .right ? "  ✓ 选这个" : m == .wrong ? "  ✗ 上次选错" : ""), color: m.map { $0 == .right ? Maple.done : Maple.red } ?? Maple.text)
+            let m = marks[k], base = e.chinese.components(separatedBy: "  ✓ 选这个").first!.components(separatedBy: "  ✗ 上次").first!.components(separatedBy: "  → 试这个").first!
+            return Entry(original: e.original, chinese: base + Self.npcMarkText(m), color: Self.npcMarkColor(m))
         }
     }
     /// 每 0.15 秒看一眼红箭头停在第几个选项（只截箭头那一列）
@@ -769,6 +792,21 @@ final class AppController: NSObject, NSApplicationDelegate {
         let loc = locator
         guard let img = await withTimeout(1, { await loc.capture(g, rect: col, outputScale: 1) }), npcPage?.body == p.body,
               let (buf, w, h) = TooltipDetector.rgbaPublic(img) else { return }
+        // 这一列除了红箭头以外和这页第一次看到时不一样了：已经换到下一页（还没认出来），别把新一页的箭头当成上一题选的
+        // （2026-11-29 选了 Ellinia，换页那一下看到下一题的箭头在第 1 个，记成了 Perion）
+        // 游戏鼠标附近不看（鼠标划过这一列不算换页）
+        let m0 = npcMouse(r, g.frameTopLeft)
+        var sig = [UInt8](repeating: 0, count: w * h)
+        for k in 0..<(w * h) { let i = k * 4; let red = buf[i] > 180 && buf[i + 1] < 100 && buf[i + 2] < 100
+            let px = x + CGFloat(k % w), py = CGFloat(k / w)
+            let nearMouse = abs(px - m0.x - 10) < 34 && abs(py - m0.y - 12) < 36
+            sig[k] = red || nearMouse ? 0 : max(1, UInt8((Int(buf[i]) + Int(buf[i + 1]) + Int(buf[i + 2])) / 3)) }
+        if let ref = npcSelRef, ref.count == sig.count {
+            var diff = 0
+            for k in sig.indices where sig[k] != 0 && ref[k] != 0 && abs(Int(sig[k]) - Int(ref[k])) > 60 { diff += 1 }
+            if diff > 12 { if !npcSelFrozen { npcSelFrozen = true; trace("npc: 换页了，选的是第 \(npcSelLog + 1) 个（不再跟箭头）") }; return }
+        } else { npcSelRef = sig }
+        if npcSelFrozen { return }
         var count = [Int](repeating: 0, count: p.rows.count)
         for (k, row) in p.rows.enumerated() {
             // 对话框可能刚变矮，行会超出截图：两头都夹在 0...h 里
@@ -889,7 +927,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                let d = CGImageDestinationCreateWithURL(URL(fileURLWithPath: dir + "/quest-miss.png") as CFURL, "public.png" as CFString, 1, nil) {
                 CGImageDestinationAddImage(d, small, nil); CGImageDestinationFinalize(d); trace("quest dump miss \(small.width)x\(small.height)")
             }
-            if questMisses >= 2, questLayout != nil { questReset() }
+            if questMisses >= 2, questLayout != nil { questReset(); nav.questWindowClosed() }
             return
         }
         questMisses = 0
@@ -918,6 +956,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         // 右侧详情（标题 + 正文）
         if let h = lay.header, let c = lay.content {
             if fpBody != questFpBody, let (t, obj) = navIds[fpBody] {
+                guard questSteady(t) else { questLayout = lay; return }
                 nav.setTarget(t); nav.setProgress(obj)
                 questFpBody = fpBody; questLayout = lay
                 return
@@ -974,9 +1013,11 @@ final class AppController: NSObject, NSApplicationDelegate {
                 case nil: break
                 }
                 if let t = target {
-                    nav.setTarget(t); nav.setProgress(seenObj)
                     if navIds.count > 200 { navIds.removeAll() }
                     navIds[fpBody] = (t, seenObj)
+                    // 翻任务列表时一个个闪过去：同一个任务连着看到两次（隔 0.8 秒以上）才换，免得任务助手跳（2026-11-29 一秒换三次）
+                    guard questSteady(t) else { questLayout = lay; return }
+                    nav.setTarget(t); nav.setProgress(seenObj)
                 }
                 questFpBody = fpBody
                 trace("quest: \(doc.title) → \(target?.title ?? "没认出")，正文 \(all.count) 行，目标 \(seenObj.map { $0.name + " " + $0.count })")
@@ -1044,8 +1085,12 @@ final class AppController: NSObject, NSApplicationDelegate {
             return (r, QuestDetector.fingerprint(small, rect: r))
         }.value
         if let f = found, f.1 != npcFp, npcFirstSeen == .distantPast { npcFirstSeen = Date() }
+        if found != nil { npcMisses = 0 }
         guard let (r, fp) = found else {
             npcFirstSeen = .distantPast
+            // 一帧没认出来（鼠标挡住边框之类）不算关：连着两次没看到才算（2026-11-29 面板在选项和任务之间来回闪）
+            npcMisses += 1
+            if npcMisses < 2, npcSeen { return }
             if npcShown || npcFp != 0 || npcSeen {
                 // 鼠标最后停在选项或 NEXT 上就关了：是选了（答错会直接关掉）；在 END CHAT 上是自己关的
                 if npcPage?.tips != nil, npcPicked, !npcAnswered { trace("npc: 选了就关了"); quiz.answer() }
@@ -1074,13 +1119,13 @@ final class AppController: NSObject, NSApplicationDelegate {
                 npcFp = fp; npcFirstSeen = .distantPast
                 return
             }
-            // 换页了：旧中文马上收起，别盖在新的一页上
-            npcHide()
+            // 换页了：卡片不收起（以前先收起，识别那一两秒面板跳回任务，看着在闪），但旧题的 ✓ 别挂在新的一页上
+            if npcShown { npcShow([Entry(original: "", chinese: "正在认这一页…", color: Maple.sub)]) }
         }
         if let items = npcCache[fp], let page = npcPages[fp] {
             npcShowPage(page)
             let items = npcCache[fp] ?? npcMarked(items, page)      // 刚记下对错：换上新的标记
-            if items.isEmpty { npcHide() } else { npcShow(items) }; npcFp = fp; npcRect = r; npcFirstSeen = .distantPast
+            if !items.isEmpty { npcShow(items) } else if npcShown { npcShow(Self.npcTalking) }; npcFp = fp; npcRect = r; npcFirstSeen = .distantPast
             npcBase = now.map { ($0, mouse) }
             return
         }
@@ -1117,15 +1162,38 @@ final class AppController: NSObject, NSApplicationDelegate {
         do {
             let left = CGRect(x: r.minX - 140, y: r.minY, width: 136, height: r.height)
             if left.minX >= 0, let im = await withTimeout(3, { await loc.capture(g, rect: left) }), let nl = await withTimeout(6, { client.recognize(im) }) {
-                if let n = nl.map(\.text).filter({ $0.filter(\.isLetter).count >= 2 }).max(by: { $0.count < $1.count }) { npcTalk = (n, Date()); mapCollect.talked(n) }
+                // 名牌：去掉 END CHAT 按钮字、俄文字母换回英文、按任务卡上的 NPC 名纠正（2026-11-29 “Аппе”、“END CHAT”）
+                if let n = NpcTags.portrait(nl.map(\.text)) { if npcTalk?.name != n { trace("npc: 名牌 \(nl.map(\.text)) → \(n)") }; npcTalk = (n, Date()); mapCollect.talked(n) }
                 if opts.count >= 2 { page.tips = QuestTips.quiz(npc: nl.map(\.text), body: page.body) }
                 if let who = npcTalk.flatMap({ Date().timeIntervalSince($0.t) < 5 ? NpcTags.name($0.name) : nil }) { noteTurnIns(opts.map(\.text), npc: who) }
                 trace("npc: 名字 \(nl.map(\.text)) 要点 \(page.tips ?? [])")
             }
         }
-        npcShowPage(page)
+        // 名牌这次没认出来（识别忙）：用刚才认到的名字查题库
+        if page.tips == nil, opts.count >= 2, let w = npcTalk.flatMap({ Date().timeIntervalSince($0.t) < 120 ? $0.name : nil }) { page.tips = QuestTips.quiz(npc: [w], body: page.body) }
         // 有核实过的答案就直接写；没有才写要点
-        let answer = page.tips == nil ? nil : QuestTips.answer(body: page.body, options: page.options)
+        var answer = page.tips == nil ? nil : QuestTips.answer(body: page.body, options: page.options)
+        if let a = answer { trace("npc: 题库答案 第 \(a + 1) 个") }
+        // 菜单上列的任务（“(Lv.17) Research on Animal Fossils (Complete)”）：这次对话就是为它来的，推答案先看它的卡
+        let who = npcTalk.map(\.name)
+        let listed = page.options.compactMap { TurnInBook.option($0)?.title }
+        if !listed.isEmpty, let w = who { npcMenu = (w, listed, Date()) }
+        // 不是测验题：按任务卡上的事实推（选项里的东西、人名地名；“她的孩子”就是妈妈让来的）
+        var pick: (index: Int, why: String)?
+        if answer == nil, page.options.count >= 2 {
+            let menu = npcMenu.flatMap { $0.npc == who && Date().timeIntervalSince($0.t) < 600 ? $0.titles : nil } ?? []
+            let titles = DialogPick.titles(npc: who, menu: menu, active: nav.activeTitles + [nav.quest?.title].compactMap { $0 })
+            pick = DialogPick.answer(options: page.options, npc: who, texts: nav.questTexts + DialogPick.cardTexts(titles, npc: who))
+            trace("npc: 推答案 NPC \(who ?? "不知道") 看的卡 \(titles.prefix(6)) → \(pick.map { "第 \($0.index + 1) 个（\($0.why)）" } ?? "推不出")")
+        }
+        // 对错记忆按整串记，任务卡推出的那题算“有把握”
+        page.answer = nil
+        npcShowPage(page, backed: pick?.index ?? answer)
+        // 对错记忆优先：得经验确认过别的、或推出的那个已经证明是错的，就不用推的
+        let remembered = quiz.marks(page.body, options: page.options)
+        if let p = pick, !remembered.values.contains(.right), remembered[p.index] != .wrong {
+            answer = p.index; trace("npc: 按任务卡推选第 \(p.index + 1) 个（\(p.why)）")
+        }
         if answer == nil { for s in page.tips ?? [] { items.append(Entry(original: "", chinese: "要点：" + s, color: Maple.warn)) } }
         page.answer = answer
         let marks = npcMarks(page)
@@ -1136,19 +1204,22 @@ final class AppController: NSObject, NSApplicationDelegate {
             guard opts.count >= 2, b.kind == .option else { continue }
             var b = b
             b.text = NpcDialog.optionText(b.text)
-            let z = await tr.translateNpc(b)
+            // 问名字的题（What's her name?）：选项是人名，不翻（2026-11-29 “patty” 翻成“小肉饼”）
+            let nameQ = page.body.range(of: "\\bname\\b", options: [.regularExpression, .caseInsensitive]) != nil && opts.allSatisfy { $0.text.split(separator: " ").count <= 2 }
+            let z = nameQ ? "" : await tr.translateNpc(b)
             let mark = marks[optIndex]
             optIndex += 1
             let same = z.filter(\.isLetter).lowercased() == b.text.filter(\.isLetter).lowercased()
-            let zh = "\(optIndex). " + (z.isEmpty || same ? b.text : z) + (mark == .right ? "  ✓ 选这个" : mark == .wrong ? "  ✗ 上次选错" : "")
-            let color = mark.map { $0 == .right ? Maple.done : Maple.red } ?? Maple.text
+            let zh = "\(optIndex). " + (z.isEmpty || same ? b.text : z) + Self.npcMarkText(mark)
+            let color = Self.npcMarkColor(mark)
             // 带上英文，好和游戏里对
             items.append(Entry(original: z.isEmpty || same ? "" : b.text, chinese: zh, color: color))
             log.append("\(b.text) → \(zh)")
         }
         // 翻译时对话框已经关了：别再显示
         guard npcPage?.body == page.body, !paused, questEnabled else { return }
-        if items.isEmpty { npcHide() } else { npcShow(items) }
+        // 没有选项的一页（NPC 在说话）：对话框还开着就留着上一题的选项，关了才退回任务（选完一题别跳回任务再跳回来）
+        if !items.isEmpty { npcShow(items) } else if npcShown { npcShow(Self.npcTalking) }
         if npcCache.count > 200 { npcCache.removeAll(); npcPages.removeAll() }
         npcCache[fp] = items; npcPages[fp] = page
         npcBase = now.map { ($0, mouse) }
