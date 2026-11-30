@@ -191,6 +191,9 @@ public struct Glossary: Sendable {
             .trimmingCharacters(in: .whitespaces)
         // 交易里的“34 ea” = 单价 34：改写成机器翻译能看懂的说法
         out = out.replacingOccurrences(of: "(?i)\\b([0-9][0-9.,]*)\\s*(ea|each)\\b", with: "at a price of $1 each,", options: .regularExpression)
+        // 时间 “11pm”“9 am”“10:30pm”：pm 不是“私聊”（缩写表里 pm → message，“its gonna be 11pm” 被译成“这将是11个消息”，2026-11-29）
+        out = out.replacingOccurrences(of: "(?i)\\b([0-9]{1,2})(:[0-5][0-9])?\\s?p\\.?m\\b\\.?", with: "$1$2 in the evening", options: .regularExpression)
+            .replacingOccurrences(of: "(?i)\\b([0-9]{1,2})(:[0-5][0-9])?\\s?a\\.?m\\b\\.?", with: "$1$2 in the morning", options: .regularExpression)
         for (re, en) in abbreviations {
             out = re.stringByReplacingMatches(in: out, range: NSRange(out.startIndex..., in: out), withTemplate: en)
         }
@@ -287,8 +290,11 @@ public actor ChatTranslator {
         }
         for attempt in 0..<3 {
             do {
-                let r = try await getSession().translate(protected)
-                var zh = glossary.fixUp(glossary.restoreTerms(r.targetText, map))
+                // 试验：CT_MT_HTTP=本机翻译服务地址 时机器翻译这一步改用它（词表、占位符、修正都不变），换翻译引擎做对比用
+                let mt: String
+                if let url = ProcessInfo.processInfo.environment["CT_MT_HTTP"], let o = await Self.localMT(protected, url: url) { mt = o }
+                else { mt = try await getSession().translate(protected).targetText }
+                var zh = glossary.fixUp(glossary.restoreTerms(mt, map))
                 // 任务窗口：中文和英文名之间加空格（和人工译文的写法一致：“带到 Pia 或”）
                 if quest {
                     zh = zh.replacingOccurrences(of: "(\\p{Han})([A-Za-z0-9])", with: "$1 $2", options: .regularExpression)
@@ -304,6 +310,19 @@ public actor ChatTranslator {
             }
         }
         return "（翻译失败）" + en
+    }
+
+    /// 试验用：本机翻译服务（只连 127.0.0.1，不出本机）。POST {"text": 英文} → {"text": 中文}；占位符 ZQX… 丢了就当失败（退回系统翻译）
+    static func localMT(_ en: String, url: String) async -> String? {
+        guard let u = URL(string: url), u.host == "127.0.0.1", let data = try? JSONSerialization.data(withJSONObject: ["text": en]) else { return nil }
+        var req = URLRequest(url: u, timeoutInterval: 20); req.httpMethod = "POST"; req.httpBody = data
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        guard let (d, _) = try? await URLSession.shared.data(for: req), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any],
+              let out = (j["text"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !out.isEmpty else { return nil }
+        let rx = try? NSRegularExpression(pattern: "ZQX[A-Z]+")
+        let need = Set((rx?.matches(in: en, range: NSRange(en.startIndex..., in: en)) ?? []).compactMap { Range($0.range, in: en).map { String(en[$0]) } })
+        guard need.allSatisfy(out.contains) else { return nil }
+        return out
     }
 
     /// 翻译一段普通英文（物品名、说明文字）：不按聊天格式拆名字，只做缩写展开 + 系统翻译 + 词表修正

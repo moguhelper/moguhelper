@@ -1808,7 +1808,10 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// 翻译加超时：5 秒没结果就先显示英文原文，并重建翻译会话
     private func translateSafe(_ m: ChatMessage) async -> String {
         let tr = translator!
-        if let t = await withTimeout(5, { await tr.translate(m) }) { return t.chinese }
+        if let t = await withTimeout(5, { await tr.translate(m) }) {
+            ChatLog.add(raw: m.raw, chinese: t.chinese, source: t.source)   // 补词表用：本机聊天记录
+            return t.chinese
+        }
         trace("translate timeout: \(m.raw)")
         await tr.reset()
         return "（翻译超时）" + m.raw
@@ -1826,6 +1829,22 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         return buf.map { $0 / 16 }   // 降低精度，忽略细微闪动
     }
+}
+
+// 调试：CT_TRANSLATE=文件 时只把文件里每行英文聊天走一遍完整翻译（系统翻译要在 app 里才能用），结果打到标准输出就退出，不开界面。
+// 换翻译引擎做对比用（2026-11-29）；加 CT_MT_HTTP=http://127.0.0.1:端口/ 是本机别的翻译引擎
+if let p = ProcessInfo.processInfo.environment["CT_TRANSLATE"], let text = try? String(contentsOfFile: p, encoding: .utf8) {
+    Task {
+        guard let g = try? Glossary.load() else { print("词表读不了"); exit(1) }
+        let tr = ChatTranslator(glossary: g)
+        for line in text.split(separator: "\n").map(String.init) where !line.trimmingCharacters(in: .whitespaces).isEmpty {
+            let t0 = Date()
+            let r = await tr.translate(ChatParser.classify(line, minY: 0, maxY: 0))
+            print("\(line)\t\(r.chinese)\t\(Int(Date().timeIntervalSince(t0) * 1000))"); fflush(stdout)
+        }
+        exit(0)
+    }
+    RunLoop.main.run()
 }
 
 MainActor.assumeIsolated {
