@@ -109,6 +109,8 @@ public struct MoguPack: Codable, Sendable, Equatable {
                 if o.maps[k]!.h == nil { o.maps[k]!.h = m.h }
                 if o.maps[k]!.w == nil { o.maps[k]!.w = m.w; o.maps[k]!.mh = m.mh }
                 if o.maps[k]!.town == nil { o.maps[k]!.town = m.town }
+                if o.maps[k]!.img == nil { o.maps[k]!.img = m.img }
+                if o.maps[k]!.noMini == nil { o.maps[k]!.noMini = m.noMini }
                 if o.maps[k]!.warps == nil { o.maps[k]!.warps = m.warps }
                 if let p = m.warpPaths { o.maps[k]!.warpPaths = Array(Set((o.maps[k]!.warpPaths ?? []) + p)).sorted() }
                 if o.maps[k]!.isTown == nil { o.maps[k]!.isTown = m.isTown; o.maps[k]!.cap = m.cap; o.maps[k]!.rate = m.rate }

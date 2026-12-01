@@ -57,6 +57,10 @@ public struct WalkedMap: Codable, Sendable, Equatable {
     public var warpPaths: [String]? = nil
     /// 攻略资料里才有：是不是城镇、这张图最多同时刷几只怪、刷怪快慢（OSMS mob_capacity / mob_rate）
     public var isTown: Bool? = nil, cap: Int? = nil, rate: Double? = nil
+    /// 知识包才有：OSMS 整图渲染的文件名（https://osmsdataexplorer.com/data/maps/<img>.webp），app 下到本机当导航小地图的底图
+    public var img: String? = nil
+    /// 知识包才有：这张图没有小地图（OSMS 没有 minimap_url，游戏里小地图只剩一行“街道 : 图名”，按 + 也展不开；商店、图书馆这类室内图）
+    public var noMini: Bool? = nil
     /// 走通的门：同一目标图算一个
     public var walked: Int { exits.filter(\.door).count }
     public init(street: String, name: String) { self.street = street; self.name = name }
@@ -235,7 +239,7 @@ public final class MapCollector {
         if let r = name.range(of: "\\s[Il1!|]{1,3}$", options: .regularExpression) { name.replaceSubrange(r, with: " " + String(repeating: "I", count: name[r].count - 1)) }
         return (l[0], name)
     }
-    static func key(_ street: String, _ name: String) -> String { String(NavDB.norm(street)) + "|" + String(NavDB.norm(name)) + "|" + NavDB.roman(name) }
+    public static func key(_ street: String, _ name: String) -> String { String(NavDB.norm(street)) + "|" + String(NavDB.norm(name)) + "|" + NavDB.roman(name) }
 
     /// 导入资料（攻略整理的地图连接、朋友的 .mogu）里的图：key → (街道, 地名)。认花的标题按它纠正
     public var reference: [String: (street: String, name: String)] = [:]
@@ -290,8 +294,20 @@ public final class MapCollector {
     }
     /// 自己没走过、但资料里有：换成资料里的写法
     private func fromReference(_ street: String, _ name: String) -> (String, String, String)? {
-        guard let k = Self.snap(street: street, name: name, in: reference), let m = reference[k] else { return nil }
+        if let k = Self.snap(street: street, name: name, in: reference), let m = reference[k] { return (k, m.street, m.name) }
+        guard let k = Self.prefixSnap(street: street, name: name, in: reference), let m = reference[k] else { return nil }
         return (k, m.street, m.name)
+    }
+    /// 室内一行标题后面粘了几个字（右边 WORLD 按钮、鼠标）：“Magic LibraryworLo” → 资料里的 Magic Library（2026-11-30 被当成新图，带路说连不到）。
+    /// 同一条街、资料里的图名是读到的开头、多出来的不超过 10 个字母；几张都对得上取最长的
+    public static func prefixSnap(street: String, name: String, in ref: [String: (street: String, name: String)]) -> String? {
+        let n = String(NavDB.norm(name)), st = String(NavDB.norm(street))
+        let c = ref.filter { k, m in
+            let mn = String(NavDB.norm(m.name))
+            return mn.count >= 4 && n.hasPrefix(mn) && n.count - mn.count <= 10 && n.count > mn.count
+                && Fuzzy.distance(NavDB.norm(m.street), Array(st), limit: 5) <= 2
+        }
+        return c.max { (NavDB.norm($0.value.name).count, $1.key) < (NavDB.norm($1.value.name).count, $0.key) }?.key
     }
 
     /// 新标题要不要识别
@@ -372,6 +388,11 @@ public final class MapCollector {
 
     /// 室内图小地图收起时只有一行标题（“Victoria Road : Kerning City Pharmacy”）：认出来就算换了图（门不记，攻略资料里有）。换了返回 true
     @discardableResult
+    /// 室内一行标题读到的是不是资料里（或自己走过）的图。资料有全部地图的名字（OSMS），对不上的多半是读花了（按钮、鼠标挡住）
+    public func knows(street: String, name: String) -> Bool {
+        reference.isEmpty || maps[Self.key(street, name)] != nil || reference[Self.key(street, name)] != nil
+            || Self.snap(street: street, name: name, in: reference) != nil || Self.prefixSnap(street: street, name: name, in: reference) != nil
+    }
     public func enterTitle(street: String, name: String) -> Bool {
         var k = Self.key(street, name), street = street, name = name
         if maps[k] == nil, let f = fromReference(street, name) { (k, street, name) = f }
@@ -394,7 +415,34 @@ public final class MapCollector {
     /// 街道名比较用的写法（大小写、空格、认错的 l/1 不管）
     public static func streetKey(_ s: String) -> String { String(NavDB.norm(s)) }
     /// 一行标题 → (街道, 地名)。要有冒号；两边都要像名字
+    /// 室内一行标题：右边是 −、+、WORLD 三个按钮。找到 WORLD（一段 ≥24 点的连续橙色），往左让出 30 点（−、+ 两个按钮），
+    /// 返回文字到哪为止（像素）。只识别这左边的白框，按钮上的字就不会粘到图名后面（用户 2026-11-30 提的）
+    public static func titleTextEnd(_ im: CGImage, scale: Int) -> Int? {
+        let w = im.width, h = min(im.height, 40 * scale)
+        guard w > 0, h > 0, let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        // 只看最上面 40 点（左上原点）
+        c.draw(im, in: CGRect(x: 0, y: h - im.height, width: im.width, height: im.height))
+        guard let d = c.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
+        var best: Int?
+        for y in 0..<h {
+            var run = 0
+            for x in 0..<w {
+                let i = (y * w + x) * 4
+                let r = Int(d[i]), g = Int(d[i + 1]), b = Int(d[i + 2])
+                if r > 200 && g > 120 && g < 200 && b < 90 { run += 1 } else { run = 0 }
+                if run >= 24 * scale { let x0 = x - run + 1; best = min(best ?? x0, x0); break }
+            }
+        }
+        guard let x0 = best else { return nil }
+        let end = x0 - 30 * scale
+        return end > 40 * scale ? end : nil
+    }
+
     public static func oneLine(_ s: String) -> (street: String, name: String)? {
+        // 标题右边的 WORLD 按钮常被读进来粘在图名后面（“Magic LibraryworLo”“The Circulation Desk BoworLo”）：去掉
+        let s = s.replacingOccurrences(of: "(\\s+\\S{0,3})?[wW][oO0][rR][lLiI1|][dDoO0]\\S*\\s*$", with: "", options: .regularExpression)
+            // 左边白框的边线常被读成“(”“|”“[”粘在最前面：“(Victoria Road : Magic Library”（2026-11-30 因此一直认不出图书馆）
+            .replacingOccurrences(of: "^[^A-Za-z0-9]+", with: "", options: .regularExpression)
         let p = s.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
         guard p.count == 2, p.allSatisfy({ $0.filter(\.isLetter).count >= 4 && $0.first?.isUppercase == true && $0.count <= 40 && $0.contains(where: \.isLowercase) && $0.range(of: "^[A-Za-z0-9'’ .,()<>&-]+$", options: .regularExpression) != nil }) else { return nil }
         return (p[0], p[1])

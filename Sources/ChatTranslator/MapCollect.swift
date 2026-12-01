@@ -16,8 +16,8 @@ final class MapCollectModel: ObservableObject {
         let dir = dataDir
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         url = dir.appendingPathComponent("mymaps.json")
-        let old = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode([String: WalkedMap].self, from: $0) } ?? [:]
-        collector = MapCollector(maps: old); maps = old
+        // 不再读、写自己走图记下的地图（mymaps.json 留在硬盘上不删）：资料（OSMS）有全部地图和门，自己记的读花了反而带错路（用户 2026-11-30 定）
+        collector = MapCollector(maps: [:]); maps = [:]
         met = (try? Data(contentsOf: metURL)).flatMap { try? JSONDecoder().decode(NpcBook.self, from: $0) } ?? NpcBook()
         mobs = (try? Data(contentsOf: mobsURL)).flatMap { try? JSONDecoder().decode(MobSeen.self, from: $0) } ?? MobSeen()
     }
@@ -56,24 +56,40 @@ final class MapCollectModel: ObservableObject {
     private var oneLineSeen: (String, Date)?
     /// known：自己走过的、导入资料里有的街道（防止认花的标题当成新图）
     func titleLine(_ lines: [String], known: Set<String>) {
-        guard let t = lines.lazy.compactMap({ MapCollector.oneLine($0) }).first, known.contains(MapCollector.streetKey(t.street)) else { return }
+        guard let t = lines.lazy.compactMap({ MapCollector.oneLine($0) }).first else { lineLog("collect: 一行标题读到 \(lines)，不像“街道 : 图名”"); return }
+        guard known.contains(MapCollector.streetKey(t.street)) else { lineLog("collect: 一行标题街道 \(t.street) 不在已知街道里（\(known.count) 条），不认"); return }
+        // 资料里全部地图的名字都有：对不上的是读花了，不当新图记（2026-11-30 “Magic LibraryworLo” 被当成新图，带路说连不到）
+        guard collector.knows(street: t.street, name: t.name) else {
+            if unknownLine != t.name { unknownLine = t.name; trace("collect: 一行标题读到 \(t.street) : \(t.name)，资料里没有，不认") }
+            return
+        }
         let id = t.street + ":" + t.name
-        // 连着两次读到一样的才算
-        guard let o = oneLineSeen, o.0 == id, Date().timeIntervalSince(o.1) < 8 else { oneLineSeen = (id, Date()); return }
-        if collector.enterTitle(street: t.street, name: t.name) {
+        // 连着两次读到一样的才算；和资料里的图名一字不差的读一次就算（2026-11-30 用户嫌进门后 2 秒多才出隐藏门图）
+        let exact = collector.reference[MapCollector.key(t.street, t.name)]?.name == t.name
+        if !exact { guard let o = oneLineSeen, o.0 == id, Date().timeIntervalSince(o.1) < 8 else { oneLineSeen = (id, Date()); return } }
+        let changed = collector.enterTitle(street: t.street, name: t.name)
+        lineStable = !changed
+        if changed {
             enteredAt = Date(); meFx = nil; maps = collector.maps; current = collector.current
-            if let d = try? JSONEncoder().encode(maps) { try? d.write(to: url, options: .atomic) }
-            trace("collect: 室内图（一行标题）在 \(t.name)"); onChange?(); onMe?()
+            trace(String(format: "collect: 室内图（一行标题）在 %@，小地图不见后 %.1f 秒认出%@", t.name, Date().timeIntervalSince(noMiniAt), exact ? "（和资料一字不差，读一次就算）" : "")); onChange?(); onMe?()
         }
     }
 
+    private var titleCutMissing = false, unknownLine = "", lastLineLog = ""
+    /// 一行标题没认的原因：变了才记
+    private func lineLog(_ l: String) { if l != lastLineLog { lastLineLog = l; trace(l) } }
     /// 室内图：左上角只有一行“街道 : 图名”，按宽的截一块读
     private func oneLinePass(_ locator: GameWindowLocator, _ g: GameWindowInfo, _ client: OCRClient, _ win: CGRect) async {
-        guard Date().timeIntervalSince(lineAt) > 2 else { return }
+        // 刚换图、还没认定时 0.4 秒读一次；认定了 2 秒一次
+        guard Date().timeIntervalSince(lineAt) > (lineStable ? 2 : 0.4) else { return }
         lineAt = Date()
         let r = CGRect(x: 0, y: 28, width: 320, height: 80).intersection(win)
-        guard let img = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }),
-              let lines = await withTimeout(3, { client.recognize(img) }) else { onNotice?(client.notice); return }
+        guard let full = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }) else { lineLog("collect: 一行标题截图失败"); onNotice?(client.notice); return }
+        // 只识别 WORLD 等按钮左边的白框（按钮上的字会粘到图名后面：“Magic LibraryworLo”）
+        let end = MapCollector.titleTextEnd(full, scale: 2)
+        let img = end.flatMap { full.cropping(to: CGRect(x: 0, y: 0, width: $0, height: full.height)) } ?? full
+        if (end == nil) != titleCutMissing { titleCutMissing = end == nil; trace("collect: 一行标题 \(end.map { "按 WORLD 按钮切到 \($0 / 2) 点" } ?? "没找到 WORLD 按钮，整块识别")") }
+        guard let lines = await withTimeout(3, { client.recognize(img) }) else { lineLog("collect: 一行标题识别没回（子进程忙/超时）"); onNotice?(client.notice); return }
         onNotice?(nil)
         titleLine(lines.map(\.text), known: knownStreets?() ?? [])
     }
@@ -162,17 +178,18 @@ final class MapCollectModel: ObservableObject {
         if met.see(n, map: k, fx: x, ax: spot?.x, ay: spot?.y, at: Date(), talk: true) { trace("collect: 说过话的 NPC \(n) 在 \(k) \(x)"); saveMet() }
     }
     /// 每 4 秒看一眼画面里的黄字名牌（NPC）；每 2.5 秒看一眼怪物名牌
-    private func tagTick(_ locator: GameWindowLocator, _ g: GameWindowInfo, _ client: OCRClient) async {
+    private func tagTick(_ locator: GameWindowLocator, _ g: GameWindowInfo, _ client: OCRClient, indoor: Bool = false) async {
         guard !covered(), let key = steadyMap else { return }
-        let npcDue = Date().timeIntervalSince(tagAt) > 4 && meFx != nil && viewW > 20 && Date().timeIntervalSince(meAt) < 1.5
-        let mobDue = Date().timeIntervalSince(mobAt) > 2.5
+        let npcDue = Date().timeIntervalSince(tagAt) > 4 && (indoor || meFx != nil && viewW > 20 && Date().timeIntervalSince(meAt) < 1.5)
+        let mobDue = !indoor && Date().timeIntervalSince(mobAt) > 2.5
         guard npcDue || mobDue else { return }
         let win = g.frameTopLeft.size, name = playerName()
         // 标题栏下面到聊天框上面；左上角小地图、右上角任务追踪里的黄字不是名牌，靠名字格式和两次位置一样挡掉
         let r = CGRect(x: 0, y: 28, width: win.width, height: win.height - 28 - 150)
         guard r.height > 200, let img = await withTimeout(2, { await locator.capture(g, rect: r, outputScale: 2) }) else { return }
         if mobDue { mobAt = Date(); await mobPass(img, key: key, client) }
-        guard npcDue, let me = meFx, collector.current == key else { return }
+        guard npcDue, collector.current == key else { return }
+        let me = indoor ? nil : meFx
         tagAt = Date()
         let here = spot
         guard let shape = TagShape.make(name),
@@ -186,6 +203,7 @@ final class MapCollectModel: ObservableObject {
             guard l.confidence >= 0.5, let n = NpcTags.name(l.text) else { continue }
             let dx = ((l.minX + l.maxX) / 2 - Double(mine.x)) * r.width, dy = ((l.minY + l.maxY) / 2 - Double(mine.y)) * r.height
             seen[n] = (dx, dy)
+            guard let me else { continue }
             if met.see(n, map: key, fx: me + dx / 16 / viewW, ax: here?.x.map { $0 + dx / 16 }, ay: here?.y.map { $0 + dy / 16 }, at: Date()) { changed = true; trace("collect: 路过 NPC \(n) 在 \(key)") }
         }
         if changed { saveMet(); onChange?() }
@@ -198,6 +216,11 @@ final class MapCollectModel: ObservableObject {
         guard let s = tagsOnScreen, Date().timeIntervalSince(s.at) < 6, s.map == collector.current else { return nil }
         return s.tags[n]
     }
+    /// 刚才画面里的全部名牌（6 秒内、同一张图）：没有小地图时拿资料里有位置的 NPC 推自己在哪
+    func screenTags() -> [String: (dx: Double, dy: Double)] {
+        guard let s = tagsOnScreen, Date().timeIntervalSince(s.at) < 6, s.map == collector.current else { return [:] }
+        return s.tags
+    }
     /// 现在稳稳在哪张图（刚换图 3 秒内为 nil）
     private var enteredAt = Date()
     var steadyMap: String? { Date().timeIntervalSince(enteredAt) > 3 ? collector.current : nil }
@@ -208,6 +231,10 @@ final class MapCollectModel: ObservableObject {
     /// 自己走过的、资料里有的街道（室内一行标题只认这些，防止认花的当成新图）
     var knownStreets: (() -> Set<String>)?
     private var lineAt = Date.distantPast
+    /// 画面上没找到小地图窗口（收起成一行标题，或这张图本来就没有小地图）
+    private(set) var noMiniMap = false
+    /// 一行标题读到的就是现在这张图（不用急着再读）
+    private var lineStable = false, noMiniAt = Date()
 
     /// 每 0.5 秒一次：截小地图那一块；标题变了才识别文字。找不到小地图窗口（室内只有一行标题）时每 2 秒读一次那行标题
     func tick(locator: GameWindowLocator, g: GameWindowInfo, client: OCRClient) async {
@@ -219,12 +246,14 @@ final class MapCollectModel: ObservableObject {
             guard let small = await withTimeout(2, { await locator.capture(g, rect: win, outputScale: 1) }) else { return }
             rect = await Task.detached { MiniMap.find(in: small, scale: 1) }.value
         }
-        guard let b = rect else { await oneLinePass(locator, g, client, win); return }
+        // 室内图没有小地图：也看名牌（只看 NPC），带路靠画面里认得的 NPC 推自己在哪（2026-11-30 Magic Library 找不到隐藏门）
+        if (rect == nil) != noMiniMap { noMiniMap = rect == nil; lineStable = false; noMiniAt = Date(); if !noMiniMap { titleAt = Date(); titleReads = 0 }; trace("collect: 小地图\(noMiniMap ? "没找到，读一行标题" : "找到了")") }
+        guard let b = rect else { await oneLinePass(locator, g, client, win); await tagTick(locator, g, client, indoor: true); return }
         let area = CGRect(x: b.minX - 4, y: b.minY - 2, width: b.width + 8, height: 320).intersection(win)
         guard let img = await withTimeout(2, { await locator.capture(g, rect: area, outputScale: 2) }) else { return }
         // 标题文字：左边约 42 点是地区图标
         let title = CGRect(x: (b.minX - area.minX + 44) * 2, y: (b.minY - area.minY + 22) * 2, width: (b.width - 50) * 2, height: 44 * 2)
-        guard let s = await Task.detached(operation: { MiniMap.sample(img, scale: 2, title: title) }).value else { return }
+        guard let s = await Task.detached(operation: { MiniMap.sample(img, scale: 2, title: title) }).value else { lastFind = .distantPast; return }
         let now = Date()
         if collector.needsTitle(s) {
             if s.titlePrint != ocrPrint {
@@ -263,12 +292,10 @@ final class MapCollectModel: ObservableObject {
             collector.warpUsed = nil
             trace("collect: 用了图内传送 \(u.k) \(u.path)\(u.trap ? "（陷阱，回起点）" : "")")
             maps = collector.maps
-            if let d = try? JSONEncoder().encode(maps) { try? d.write(to: url, options: .atomic) }
         }
         if let a = collector.anchored { let l = "\(a.k) \(Int(a.dx)),\(Int(a.dy))"; if l != anchorLog { anchorLog = l; trace("collect: 蓝圈绿点对上 \(a.k) 画面偏移 \(l)（看到 \(a.n) 个参照）") } }
         if fed {
             maps = collector.maps; current = collector.current
-            if let d = try? JSONEncoder().encode(maps) { try? d.write(to: url, options: .atomic) }
             onChange?()
             trace("collect: 在 \(current.flatMap { maps[$0]?.name } ?? "?")，共 \(maps.count) 张，走通 \(maps.values.reduce(0) { $0 + $1.walked }) 个门")
         }
@@ -317,7 +344,7 @@ struct MapCollectView: View {
         let rows = model.maps.sorted { ($0.key == model.current ? 0 : 1, $0.value.street, $0.value.name) < ($1.key == model.current ? 0 : 1, $1.value.street, $1.value.name) }
         VStack(alignment: .leading, spacing: 8) {
             Text("走过 \(model.maps.count) 张图 · 见过 \(model.met.maps.values.reduce(0) { $0 + $1.count }) 个 NPC").font(.system(size: 13, weight: .semibold))
-            Text("平时走过的门、路过的 NPC 会自动记在这里，和随程序附带的地图资料一起用来带路；走出来的和资料不一样时以走出来的为准。小地图要展开。").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("带路只用随程序附带的地图资料（OSMS）。这里列的是这次运行认出来的图（不存盘）；路过的 NPC、见过的怪、捡到的东西照样记。小地图要展开。").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             List(rows, id: \.key) { k, m in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {

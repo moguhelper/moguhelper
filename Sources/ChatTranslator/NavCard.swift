@@ -16,6 +16,9 @@ final class NavModel: ObservableObject {
     @Published private(set) var hint: NavHint?
     /// 正在拖动导航条
     @Published var moving = false
+    /// 导航条下面的示意小地图（室内没小地图、或要走隐藏门时）
+    @Published private(set) var sketch: MapSketch?
+    func setSketch(_ s: MapSketch?) { if s != sketch { sketch = s; trace("nav: 示意小地图 \(s.map { "\(Int($0.w))×\(Int($0.h)) 目标 \($0.goal.map { "\($0.name) \(Int($0.x)),\(Int($0.y))" } ?? "无")\($0.hidden ? " 隐藏门" : "") 自己 \($0.me.map { "\(Int($0.x)),\(Int($0.y))" } ?? "不知道")" } ?? "不显示")") } }
     /// 小地图标题读到的几行（交给走图记录认图；室内图收起的一行标题要靠它认）
     /// 追踪框里某个目标涨了几个
     var onGain: ((String, Int) -> Void)?
@@ -206,7 +209,9 @@ final class NavModel: ObservableObject {
         case .step(let i): goal = goal(of: q.steps[i])
         case .turnIn: goal = .end
         case .accept: goal = .start
-        case .unknown: break
+        case .unknown:
+            // 卡对不上、正文要带东西或打怪：不知道齐没齐，别默认“去交”（用户定：东西没齐不带去交）
+            if goal == .end, q.cardId == nil, q.asksForThings, let m = t.mobs.first { goal = .mob(m) }
         }
     }
     enum State { case todo, doing, done
@@ -251,6 +256,7 @@ final class NavModel: ObservableObject {
             case .no: return [("还不能交，先去" + left.filter { $0.done == .no }.map { stepText($0, detail: false) }.joined(separator: "、"), .todo)]
             case .unknown:
                 let who = endText ?? "交任务的人"
+                if q.steps.isEmpty, q.cardId == nil, q.asksForThings { return [("任务资料对不上这个任务；正文说要带东西或打怪，打开任务详情看一眼进度，先别去交", .todo)] }
                 return [q.steps.isEmpty ? ((q.talkOnly ? "不用打怪、不用带东西，去找 " + who + " 说话就行" : "资料里没写这一步要做什么，先去找 " + who) + (turnIn?.sure == false ? "（按任务线推的，没核实）" : ""), .doing)
                                         : ("还没看到进度，打开任务详情看一眼", .todo)]
             }
@@ -396,7 +402,9 @@ final class NavModel: ObservableObject {
             progress = [:]; progressGuard = ProgressGuard(); UserDefaults.standard.removeObject(forKey: "navProgress")
             goal = Self.firstGoal(t)
             // 换回以前接着的：进度还在
-            if let t, t.accepted == true, let o = book[QuestOpen.key(t)], !o.progress.isEmpty { progress = QuestCore.clean(o.progress, needs: QuestCore.needs(text: t.en ?? "")).keep; UserDefaults.standard.set(progress, forKey: "navProgress"); applyProgress() }
+            if let t, t.accepted == true, let o = book[QuestOpen.key(t)], !o.progress.isEmpty { progress = QuestCore.clean(o.progress, needs: QuestCore.needs(text: t.en ?? "")).keep; UserDefaults.standard.set(progress, forKey: "navProgress") }
+            // 下一步一律按任务模型（2026-11-30：只收集东西、不打怪的任务，firstGoal 直接给了“去交”，模型说的“收集 X”没用上）
+            applyProgress()
         }
         if let t { if t.accepted == true { note(t, progress) } else if t.accepted == false { drop(QuestOpen.key(t)) } }
         update()
@@ -409,7 +417,7 @@ final class NavModel: ObservableObject {
         var h: NavHint?
         // 有任务就一定显示点什么：没走过、不知道在哪也要说清楚
         if walkGoal != nil {
-            h = walkHint ?? NavHint(dir: .none, text: "走过的门还连不到那里")
+            h = walkHint ?? NavHint(dir: .none, text: "资料里查不到从这里去那里的路")
         } else if stepwise {
             // 没走过的地方也要有一句，不然像坏了
             switch goal {
@@ -771,6 +779,7 @@ struct NavArrowView: View {
     @ObservedObject var model: NavModel
     var body: some View {
         if let h = model.hint ?? (model.moving ? NavHint(dir: .none, text: "导航会显示在这里（没有任务）") : nil) {
+          VStack(spacing: 4) {
             HStack(spacing: 8) {
                 if let icon = icon(h.dir) { MovingArrow(icon: icon, dir: h.dir).id(icon) }
                 VStack(alignment: .leading, spacing: 1) {
@@ -783,7 +792,10 @@ struct NavArrowView: View {
             .background(RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.55)))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(model.moving ? .yellow : .white.opacity(0.3), lineWidth: model.moving ? 2 : 1))
             .contentShape(Rectangle())
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(height: 48)
+            if let k = model.sketch { MapSketchView(s: k).frame(width: NavArrowPanel.sketchSize(k).width, height: NavArrowPanel.sketchSize(k).height) }
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
     private func icon(_ d: NavHint.Dir) -> String? {
@@ -838,8 +850,15 @@ final class NavArrowPanel: NSObject {
         set { if let v = newValue { UserDefaults.standard.set([v.x, v.y], forKey: "navArrowSpot") } else { UserDefaults.standard.removeObject(forKey: "navArrowSpot") } }
     }
     func resetSpot() { spot = nil }
-    private static let size = CGSize(width: 300, height: 48), bar: CGFloat = 28
-    private var room: CGSize { CGSize(width: max(1, game.width - Self.size.width), height: max(1, game.height - Self.bar - Self.size.height)) }
+    private static let bar: CGFloat = 28
+    private static let base = CGSize(width: 300, height: 48)
+    /// 示意小地图多大：宽最多 220，高按图的比例（60~150）
+    static func sketchSize(_ s: MapSketch) -> CGSize {
+        let h = min(150, max(60, 220 * s.vh / max(1, s.vw)))
+        return CGSize(width: min(220, h * s.vw / max(1, s.vh)), height: h)
+    }
+    private var size: CGSize { model.sketch.map { CGSize(width: Self.base.width, height: Self.base.height + 4 + Self.sketchSize($0).height) } ?? Self.base }
+    private var room: CGSize { CGSize(width: max(1, game.width - size.width), height: max(1, game.height - Self.bar - size.height)) }
     @objc private func moved() {
         guard movable, !placing, game != .zero, NSEvent.pressedMouseButtons != 0 else { return }
         let g = Coords.toAppKit(game)
@@ -850,8 +869,8 @@ final class NavArrowPanel: NSObject {
     func show(over game: CGRect, level: NSWindow.Level) {
         self.game = game
         let o = spot.map { CGPoint(x: game.minX + $0.x * room.width, y: game.minY + Self.bar + $0.y * room.height) }
-            ?? CGPoint(x: game.midX - Self.size.width / 2, y: game.minY + Self.bar + (game.height - Self.bar) * 0.23)
-        let f = Coords.toAppKit(CGRect(origin: o, size: Self.size))
+            ?? CGPoint(x: game.midX - size.width / 2, y: game.minY + Self.bar + (game.height - Self.bar) * 0.23)
+        let f = Coords.toAppKit(CGRect(origin: o, size: size))
         // 正在拖的时候不抢
         if panel.frame != f, !(movable && NSEvent.pressedMouseButtons != 0) { placing = true; panel.setFrame(f, display: true); placing = false }
         if panel.level != level { panel.level = level }
@@ -967,5 +986,50 @@ struct HelperSwitch: View {
     private func tab(_ t: String, on: Bool, enabled: Bool, _ act: @escaping () -> Void) -> some View {
         Button(action: act) { MapleButtonLabel(title: t, pressed: on) }
             .buttonStyle(.plain).opacity(enabled ? 1 : 0.45).disabled(!enabled || on)
+    }
+}
+
+/// 导航小地图：有 OSMS 渲染图（已下到本机）就用它当底图，没有就只画示意。
+/// 标记：门（蓝圈）、NPC（绿点）、要去的地方（红圈闪；隐藏门写“隐藏门”）、自己（黄点）
+struct MapSketchView: View {
+    let s: MapSketch
+    @ObservedObject private var images = MapImages.shared
+    @State private var on = false
+    var body: some View {
+        GeometryReader { geo in
+            let bg = s.img.flatMap { images.crop($0, x: s.vx, y: s.vy, w: s.vw, h: s.vh) }
+            let pad: CGFloat = bg == nil ? 8 : 0
+            let sx = (geo.size.width - pad * 2) / max(1, s.vw), sy = (geo.size.height - pad * 2) / max(1, s.vh)
+            let pt = { (p: MapSketch.Spot) in CGPoint(x: pad + (p.x - s.vx) * sx, y: pad + (p.y - s.vy) * sy) }
+            let inView = { (p: MapSketch.Spot) in p.x >= s.vx && p.x <= s.vx + s.vw && p.y >= s.vy && p.y <= s.vy + s.vh }
+            ZStack(alignment: .topLeading) {
+                if let bg {
+                    Image(nsImage: bg).resizable().interpolation(.high).frame(width: geo.size.width, height: geo.size.height)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                } else {
+                    RoundedRectangle(cornerRadius: 8).fill(.black.opacity(0.55))
+                }
+                RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.5), lineWidth: 1)
+                ForEach(Array(s.doors.filter(inView).enumerated()), id: \.offset) { _, d in
+                    Circle().strokeBorder(Color(red: 0.4, green: 0.7, blue: 1), lineWidth: 2).frame(width: 9, height: 9).position(pt(d))
+                }
+                if bg == nil {
+                    ForEach(Array(s.npcs.filter(inView).enumerated()), id: \.offset) { _, n in
+                        Circle().fill(Color.green).frame(width: 6, height: 6).position(pt(n))
+                    }
+                }
+                if let g = s.goal {
+                    Circle().strokeBorder(Color.red, lineWidth: 3).frame(width: on ? 22 : 13, height: on ? 22 : 13)
+                        .shadow(color: .black, radius: 1).position(pt(g))
+                    Text(s.hidden ? "隐藏门" : "这里").font(.system(size: 11, weight: .heavy)).foregroundStyle(.white)
+                        .padding(.horizontal, 3).background(RoundedRectangle(cornerRadius: 3).fill(Color.red.opacity(0.85)))
+                        .position(x: min(geo.size.width - 22, max(22, pt(g).x)), y: pt(g).y < 26 ? pt(g).y + 18 : pt(g).y - 17)
+                }
+                if let m = s.me, inView(m) {
+                    Circle().fill(Color.yellow).frame(width: 9, height: 9).overlay(Circle().stroke(.black, lineWidth: 1.5)).position(pt(m))
+                }
+            }
+        }
+        .onAppear { withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { on = true } }
     }
 }

@@ -111,7 +111,7 @@ struct PackView: View {
                         if let r = all.route(from: c, to: g) {
                             if r.isEmpty { Text("你就在这里。") }
                             ForEach(Array(r.enumerated()), id: \.offset) { i, s in Text("\(i + 1). \(s.text)") }
-                        } else { Text("走过的门还连不到那里。") }
+                        } else { Text("资料里查不到从这里去那里的路。") }
                     } else { Text("还不知道你在哪：把小地图展开，站一会儿。") }
                 }.font(.system(size: 12)).padding(8).frame(maxWidth: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(0.1)))
             }

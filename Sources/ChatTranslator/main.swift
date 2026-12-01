@@ -126,6 +126,11 @@ final class AppController: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         // 启动一分钟后在后台把物品图标全下到本机（只第一次要下；已有的跳过）
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { IconStore.shared.prefetchAll() }
+        // 导航小地图的底图（OSMS 渲染图）也在后台全下到本机（用户 2026-11-30：装好就下，和图标一样）
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            guard let self else { return }
+            MapImages.shared.prefetchAll(self.refPack.maps.values.compactMap(\.img))
+        }
         do { glossary = try Glossary.load() } catch { fatalError("词表加载失败：\(error)") }
         OCRClient.customWords = glossary.customWords
         translator = ChatTranslator(glossary: glossary)
@@ -140,6 +145,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         // 精准翻译：按钮、开关一变就清翻译缓存（换了引擎马上看得出来）
         side.cloudButton.target = self
         side.cloudButton.action = #selector(showCloud)
+        side.clearButton.target = self
+        side.clearButton.action = #selector(clearHistory)
         CloudSettings.shared.onChange = { [weak self] in
             guard let self else { return }
             self.side.cloudButton.title = CloudSettings.shared.on ? "精准翻译 ✓" : "精准翻译"
@@ -351,7 +358,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private var walkPack: (pack: MoguPack, at: Date)?
     private func walkData() -> MoguPack {
         if let p = walkPack, Date().timeIntervalSince(p.at) < 10 { return p.pack }
-        let own = MoguPack(maps: mapCollect.maps, drops: expMonitor.hunt.maps.mapValues { $0.drops }, npcs: mapCollect.met.maps.mapValues { $0.mapValues(\.list) }, mobs: mapCollect.mobs.packed, day: "")
+        // 地图、门只用资料（用户 2026-11-30：自己走图记的会误导）；掉落、见过的怪、路过的 NPC 还是自己的
+        let own = MoguPack(maps: [:], drops: expMonitor.hunt.maps.mapValues { $0.drops }, npcs: mapCollect.met.maps.mapValues { $0.mapValues(\.list) }, mobs: mapCollect.mobs.packed, day: "")
         // 不再按自己走出来的去“修正”资料：自己的位置现在用小地图蓝圈、绿点对资料定位（MapCollector.anchor），坐标本来就是资料的。
         // 以前自己的高度是按滚动推的，拿它修正准的资料反而改坏（2026-11-27 Perion 偏移 40～63 来回跳）
         let packs = packStore.packs.map(\.pack)
@@ -367,6 +375,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         refCache = r; return r
     }
     private var walkLog = "", walkHead = "", walkLogAt = Date.distantPast
+    private var tagSpotLog = "", miniLog = ""
     private func walkTick() {
         nav.refreshSeen()
         let p = walkData()
@@ -391,7 +400,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             let v = d.values.compactMap { $0.count == 3 ? CGPoint(x: $0[1], y: $0[2]) : nil }
             return v.isEmpty ? nil : v
         }, warps: ref.maps.compactMapValues { $0.warps })
-        guard let g = nav.walkGoal else { nav.setWalk(shortcut: nil); return }
+        guard let g = nav.walkGoal else { nav.setWalk(shortcut: nil); nav.setSketch(nil); return }
         let cab = mapCollect.current.flatMap { WalkNav.shortcut(p, from: $0, to: g.map) }
         if cab != nav.shortcut { trace("nav: 出租车 \(cab ?? "不用")") }
         nav.setWalk(shortcut: cab)
@@ -403,15 +412,38 @@ final class AppController: NSObject, NSApplicationDelegate {
         if g.map == mapCollect.current, let m = WalkNav.mobOf(g), let x = mapCollect.spot?.x, let y = mapCollect.spot?.y, let s = p.spawnSpot(m, in: g.map, near: (x, y)), let w = p.width(g.map), w > 0 {
             goal.ax = s.x; goal.ay = s.y; goal.fx = min(1, max(0, s.x / w))
         }
+        // 没有小地图（室内图）不知道自己在哪：画面里有资料里记着位置的 NPC，就用他推自己在整张图的哪里（名牌都在脚下，1 点 = 16 像素）
+        var at = mapCollect.spot
+        if at?.x == nil, mapCollect.meFx == nil, let k = mapCollect.current, let npcs = p.npcs?[k] {
+            let seen = mapCollect.screenTags().compactMap { n, d -> (String, Double, Double)? in
+                guard let v = npcs[n], v.count == 3 else { return nil }
+                return (n, v[1] - d.dx / 16, v[2] - d.dy / 16)
+            }.sorted { $0.0 < $1.0 }
+            if let f = seen.first {
+                at = (f.1, f.2)
+                let l = "\(k) 靠 \(f.0) 推出自己在 \(Int(f.1)),\(Int(f.2))"
+                if l != tagSpotLog { tagSpotLog = l; trace("walk: \(l)") }
+            }
+        }
         let h = tag.map { WalkNav.screenHint(who!, dx: $0.dx, dy: $0.dy) }
-            ?? mapCollect.current.flatMap { WalkNav.hint(p, from: $0, goal: goal, me: mapCollect.meFx, at: mapCollect.spot, viewW: mapCollect.viewW, mazeDone: mapCollect.mazeDone(for: $0, pack: p)) }
-            ?? NavHint(dir: .none, text: mapCollect.current == nil ? "还不知道你在哪，把小地图展开" : "走过的门还连不到那里")
+            ?? mapCollect.current.flatMap { WalkNav.hint(p, from: $0, goal: goal, me: mapCollect.meFx, at: at, viewW: mapCollect.viewW, mazeDone: mapCollect.mazeDone(for: $0, pack: p)) }
+            ?? NavHint(dir: .none, text: mapCollect.current == nil ? "还不知道你在哪，把小地图展开" : "资料里查不到从这里去那里的路")
         // 带路日志（公开版这条路自己的位置）：方向、话、画面里的名牌、整图位置、画面比例
         let line = "\(h.dir) \(h.text)｜名牌 \(tag.map { "\(Int($0.dx)),\(Int($0.dy))" } ?? "无")｜整图 \(mapCollect.spot.map { "\($0.x.map { String(Int($0)) } ?? "?"),\($0.y.map { String(Int($0)) } ?? "?")" } ?? "无")｜画面 \(mapCollect.meFx.map { String(format: "%.2f", $0) } ?? "无")/\(Int(mapCollect.viewW))"
         // 方向、话变了马上记；只是位置在变的，最多 3 秒一行
         let head = "\(h.dir) \(h.text)"
         if line != walkLog, head != walkHead || Date().timeIntervalSince(walkLogAt) > 3 { walkLog = line; walkHead = head; walkLogAt = Date(); trace("walk: \(line)") }
-        nav.setWalk(hint: h)
+        // 小地图规则（OSMS 有没有 minimap、客户端：没有小地图的图只能是一行标题）：资料说有小地图、画面上却只有一行标题 = 玩家按 − 收起来了
+        var h2 = h
+        if let k = mapCollect.current, mapCollect.noMiniMap {
+            let none = p.maps[k]?.noMini == true
+            let l = "\(k) \(none ? "没有小地图（资料），按室内图带路" : "有小地图但收起来了")"
+            if l != miniLog { miniLog = l; trace("walk: \(l)") }
+            if !none, at?.x == nil, h.dir == .none { h2 = NavHint(dir: .none, text: "小地图收起来了，按小地图右上角的 + 展开，才能指方向") }
+        }
+        nav.setWalk(hint: h2)
+        // 示意小地图：没有小地图（室内）或要走隐藏门时，按资料画这张图
+        nav.setSketch(mapCollect.current.flatMap { MapSketch.make(p, map: $0, goal: goal, me: at, indoor: p.maps[$0]?.noMini == true || mapCollect.meFx == nil && mapCollect.spot == nil) })
     }
     private var packWindow: NSWindow?
     private lazy var packStore = PackStore()
@@ -1651,7 +1683,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc private func togglePause() { paused.toggle(); if paused { hideOverlays() }; applyMode(); rebuildMenu() }
     /// 盖在游戏画面上的翻译全收起来
     private func hideOverlays() { questReset(); npcReset(); shopReset(); tipReset("收起"); navArrow.hide() }
-    @objc private func clearHistory() { history.removeAll(); chatHistory.clear(); shopHistory.clear(); side.show(history); side.showShop([]) }
+    @objc private func clearHistory() { trace("chat: 清空记录"); history.removeAll(); chatHistory.clear(); shopHistory.clear(); side.show(history); side.showShop([]) }
 
     /// 重新启动自己（授权屏幕录制后需要重启才生效）
     @objc private func relaunch() {

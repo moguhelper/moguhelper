@@ -415,12 +415,17 @@ final class ExpMonitor: ObservableObject {
         if unknownReads.count > 300 { unknownReads.removeAll() }
         return unknownReads[name]! >= 3
     }
-    private func picked(_ text: String) -> (name: String, n: Int)? {
+    /// 为什么这条没记（日志用）
+    private var pickWhy = ""
+    /// twins：这一帧画面上同名的提示有几条。游戏规则：每捡一次在最下面加一条、旧的往上推一行（开源客户端 UIStatusMessenger），
+    /// 所以同时看到两条一样的 = 真的捡了两次，不是同一条读了两遍
+    private func picked(_ text: String, twins: Int = 1) -> (name: String, n: Int)? {
         let exact = glyphSeen[text] != nil, now = Date()
+        pickWhy = "没认出"
         if exact {
             guard let i = ItemDB.pickedName(text, exact: true, known: Array(Set(hunt.maps.values.flatMap(\.drops.keys)).union(IconStore.shared.names))) else { return nil }
             // 刚才这一条已经按认花的记过
-            if let t = looseAt[i.name], now.timeIntervalSince(t) < 4 { looseAt[i.name] = nil; return nil }
+            if twins < 2, let t = looseAt[i.name], now.timeIntervalSince(t) < 4 { looseAt[i.name] = nil; pickWhy = "\(i.name) 刚按认花的记过，当同一条"; return nil }
             exactAt[i.name] = now
             countPick(exact: true)
             return i
@@ -435,7 +440,7 @@ final class ExpMonitor: ObservableObject {
             if old != nil, !name.isEmpty { hit = (name, s.n) }
         }
         guard let i = hit else { return nil }
-        for t in [looseAt[i.name], exactAt[i.name]] { if let t, now.timeIntervalSince(t) < 4 { return nil } }
+        if twins < 2 { for t in [looseAt[i.name], exactAt[i.name]] { if let t, now.timeIntervalSince(t) < 4 { pickWhy = "\(i.name) \(String(format: "%.1f", now.timeIntervalSince(t))) 秒前记过、画面上只有一条，当同一条"; return nil } } }
         looseAt[i.name] = now
         countPick(exact: false)
         return big(i, text, false)
@@ -466,26 +471,31 @@ final class ExpMonitor: ObservableObject {
             return true
         }
     }
-    private func huntPickup(_ fresh: [PickupTracker.Line], mesos: Int) {
-        let at = currentMap()
-        guard let k = at else {
-            for l in fresh where !l.text.isEmpty {
-                if let v = HuntLog.killExp(l.text) { if kills.accept(v) { model.killed(); bagBook.kill(at: Date()) } }
-                else if let p0 = picked(l.text), ItemNames.isCutTail(p0.name) { trace("hunt: 名字前面被切掉了「\(p0.name)」，认不出是哪样，不记") }
-            else if let p0 = picked(l.text), ItemNames.fullName(p0.name, category: HuntLog.category(l.text)) == nil, !unknownOK(p0.name) { trace("hunt: 掉落名对不上物品表「\(p0.name)」（第 \(unknownReads[p0.name] ?? 0) 次），同样读到 3 次才记") }
-            else if var i = picked(l.text) { if let f = ItemNames.fullName(i.name, category: HuntLog.category(l.text)), f != i.name { trace("hunt: 名字认花了「\(i.name)」→ \(f)"); i.name = f }; let n = bagBook.pick(i.name, i.n, at: Date()); if n > 0 { model.gotItem(i.name, n); notePick(i.name, n, l.text) } }
-            }
-            return
-        }
-        let now = Date()
-        if mesos > 0 { hunt.mesos(mesos, map: k); huntDirty = true }
+    private func huntPickup(_ fresh: [PickupTracker.Line], all: [PickupTracker.Line], mesos: Int) {
+        let k = currentMap(), now = Date()
+        if let k, mesos > 0 { hunt.mesos(mesos, map: k); huntDirty = true }
+        // 这一帧画面上每种东西有几条提示（同名几条 = 捡了几次）
+        let names = all.compactMap { HuntLog.item($0.text).map { ItemDB.seenName($0.name, in: ItemNames.all) ?? $0.name } }
         for l in fresh where !l.text.isEmpty {
-            if let v = HuntLog.killExp(l.text) { if kills.accept(v) { bagBook.kill(at: now); hunt.kill(1, map: k, at: now); model.killed(); huntDirty = true } }
+            if let v = HuntLog.killExp(l.text) {
+                if kills.accept(v) { bagBook.kill(at: now); model.killed(); if let k { hunt.kill(1, map: k, at: now); huntDirty = true } }
+                continue
+            }
+            // 每条只判断一次（2026-11-30：以前连着调三次 picked，第二次就被自己的“4 秒内记过”挡掉，只靠文字识别读到的东西全记不上）
+            let own = HuntLog.item(l.text).map { ItemDB.seenName($0.name, in: ItemNames.all) ?? $0.name }
+            let twins = own.map { o in names.filter { $0 == o }.count } ?? 1
+            guard var i = picked(l.text, twins: twins) else {
+                if l.key.hasPrefix("o") { trace("hunt: 没记「\(l.text)」：\(pickWhy)") }
+                continue
+            }
             // 只记物品表里有的（认花的不要）；材料、药水、装备、卷轴都算
-            else if let p0 = picked(l.text), ItemNames.isCutTail(p0.name) { trace("hunt: 名字前面被切掉了「\(p0.name)」，认不出是哪样，不记") }
-            else if let p0 = picked(l.text), ItemNames.fullName(p0.name, category: HuntLog.category(l.text)) == nil, !unknownOK(p0.name) { trace("hunt: 掉落名对不上物品表「\(p0.name)」（第 \(unknownReads[p0.name] ?? 0) 次），同样读到 3 次才记") }
-            else if var i = picked(l.text) { if let f = ItemNames.fullName(i.name, category: HuntLog.category(l.text)), f != i.name { trace("hunt: 名字认花了「\(i.name)」→ \(f)"); i.name = f }; let n = bagBook.pick(i.name, i.n, at: now); if n > 0 { hunt.drop(i.name, n, map: k); model.gotItem(i.name, n); notePick(i.name, n, l.text); huntDirty = true }; trace("hunt: 捡到 \(i.name) ×\(i.n) 在 \(k)") }
-            else if l.key.hasPrefix("o") { trace("hunt: 没认出的提示「\(l.text)」") }
+            if ItemNames.isCutTail(i.name) { trace("hunt: 名字前面被切掉了「\(i.name)」，认不出是哪样，不记"); continue }
+            let full = ItemNames.fullName(i.name, category: HuntLog.category(l.text))
+            if full == nil, !unknownOK(i.name) { trace("hunt: 掉落名对不上物品表「\(i.name)」（第 \(unknownReads[i.name] ?? 0) 次），同样读到 3 次才记"); continue }
+            if let f = full, f != i.name { trace("hunt: 名字认花了「\(i.name)」→ \(f)"); i.name = f }
+            let n = bagBook.pick(i.name, i.n, at: now)
+            if n > 0 { if let k { hunt.drop(i.name, n, map: k); huntDirty = true }; model.gotItem(i.name, n); notePick(i.name, n, l.text) }
+            trace("hunt: 捡到 \(i.name) ×\(i.n)\(twins > 1 ? "（画面上同名 \(twins) 条）" : "") 在 \(k ?? "?")")
         }
     }
     init() {
@@ -583,7 +593,7 @@ final class ExpMonitor: ObservableObject {
         if let b = await withTimeout(3, { client.recognize(img) }) { found = PickupTracker.combine(found, toLines(b)) }
         settleBulk(found)
         let new = pickup.feed(found).filter { $0 < 10_000_000 }
-        huntPickup(pickup.fresh, mesos: new.reduce(0, +))
+        huntPickup(pickup.fresh, all: found, mesos: new.reduce(0, +))
         guard !new.isEmpty else { return }
         let now = Date()
         for v in new { ledger.pick(v, at: now, store: &model.mesoStore) }

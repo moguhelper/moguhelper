@@ -64,6 +64,10 @@ public struct QuestState: Sendable, Equatable {
     public var title: String
     /// 对上的任务卡（同名几个版本的取第一个）；nil = 卡上没有这个任务
     public var cardId: String?
+    /// 正文里要带东西、打怪（卡没对上时用来判断能不能直接去交）
+    public var asksForThings = false
+    /// 怎么认出是这张卡的（日志用）：正文指纹命中几个
+    public var matchNote: String?
     public var accepted: Tri
     public var steps: [QuestStep]
     /// 找谁接、交给谁
@@ -100,6 +104,8 @@ public struct QuestState: Sendable, Equatable {
         if accepted == .no { return .accept(giver) }
         if let i = steps.firstIndex(where: { $0.done == .no }) ?? steps.firstIndex(where: { $0.done == .unknown }) { return .step(i) }
         if !steps.isEmpty { return .turnIn(turnIn) }
+        // 卡没对上、也没看到进度：正文说要带东西、打怪（“Bring the … to Pia”），不知道齐没齐就别叫去交（用户定：东西没齐不带去交）
+        if cardId == nil, asksForThings { return .unknown }
         return turnIn.map { .turnIn($0) } ?? .unknown
     }
 
@@ -113,7 +119,7 @@ public struct QuestState: Sendable, Equatable {
         case .turnIn(let f): n = "去交" + (f.map { " \($0.label)〔\($0.src.rawValue)〕" } ?? "（不知道交给谁）")
         case .unknown: n = "不知道"
         }
-        return "\(title)\(cardId == nil ? "（卡上没有）" : "")：接了 \(accepted.rawValue)；\(s.isEmpty ? "步骤不知道" : s)；能交 \(ready.rawValue)；下一步 \(n)" + (dropped.isEmpty ? "" : "；丢掉认花的 \(dropped)") + (rewardText.map { "；奖励 " + $0 } ?? "") + (rotation.map { "；" + $0 } ?? "") + (talkOnly ? "；只要说话" : "") + (later.isEmpty ? "" : "；后面要 " + later.map { "\($0.title)：" + $0.needs.map { ($0.kill ? "打 " : "") + $0.what + ($0.n.map { " ×\($0)" } ?? "") }.joined(separator: "、") }.joined(separator: " | "))
+        return "\(title)\(cardId == nil ? "（卡上没有）" : "")\(matchNote.map { "〔\($0)〕" } ?? "")：接了 \(accepted.rawValue)；\(s.isEmpty ? "步骤不知道" : s)；能交 \(ready.rawValue)；下一步 \(n)" + (dropped.isEmpty ? "" : "；丢掉认花的 \(dropped)") + (rewardText.map { "；奖励 " + $0 } ?? "") + (rotation.map { "；" + $0 } ?? "") + (talkOnly ? "；只要说话" : "") + (later.isEmpty ? "" : "；后面要 " + later.map { "\($0.title)：" + $0.needs.map { ($0.kill ? "打 " : "") + $0.what + ($0.n.map { " ×\($0)" } ?? "") }.joined(separator: "、") }.joined(separator: " | "))
     }
 
     // MARK: 算出来
@@ -126,10 +132,15 @@ public struct QuestState: Sendable, Equatable {
         guard let arc = mine?.arc ?? QuestCards.cards.first(where: { $0.arc == title })?.arc else { return title }
         let text = seen.text.lowercased()
         let names = seen.progress.keys.map { $0.lowercased() }
+        // 正文里出现的、这条线上各卡要的东西；被更长的名字包住的不算（Snail Shell ⊂ Rainbow-colored Snail Shell）
+        let found = Set(QuestCards.cards.filter { $0.arc == arc }.flatMap { $0.steps.compactMap { $0.what?.lowercased() } }.filter { $0.count >= 6 && text.contains($0) })
+        let inText = found.filter { w in !found.contains { $0 != w && $0.contains(w) } }
         func score(_ c: QuestCards.Card) -> Int {
             var n = text.contains(c.title.lowercased()) && c.title != arc ? 2 : 0
             let wants = c.steps.compactMap { $0.what?.lowercased() }
             n += names.filter { k in wants.contains { Fuzzy.similar($0, k, tolerance: 0.2) } }.count
+            // 正文（任务摘要 “Bring the Rainbow-colored Snail Shell to Pia”）里写了它要的东西也算（2026-11-30 Legend of the Snail 正文没读到标题那行，就对不上卡、直接叫去交）
+            if names.isEmpty, wants.contains(where: { inText.contains($0) }) { n += 1 }
             return n
         }
         let sibs = QuestCards.cards.filter { $0.arc == arc }
@@ -148,9 +159,12 @@ public struct QuestState: Sendable, Equatable {
         var body = seen.text.trimmingCharacters(in: .whitespaces)
         let head = seen.title.trimmingCharacters(in: .whitespaces)
         if !head.isEmpty, body.lowercased().hasPrefix(head.lowercased()) { body = String(body.dropFirst(head.count)).trimmingCharacters(in: .whitespaces) }
-        var title = QuestCards.current(in: body) ?? QuestCards.current(in: seen.text) ?? QuestCards.titleSnap.fix(seen.title) ?? QuestCards.title(prefix: seen.title) ?? QuestCards.title(in: seen.title) ?? QuestCards.title(in: seen.text) ?? seen.title
-        title = Self.arcSibling(title, seen: seen)
+        // 先按正文指纹认（不看标题）：认得出就以它为准；认不出（正文太短、几张卡说明一样）才走下面按标题的老办法
+        let byText = QuestPrint.best(seen.text)
+        var title = byText?.title ?? QuestCards.current(in: body) ?? QuestCards.current(in: seen.text) ?? QuestCards.titleSnap.fix(seen.title) ?? QuestCards.title(prefix: seen.title, text: seen.text + " " + seen.progress.keys.joined(separator: " ")) ?? QuestCards.title(in: seen.title) ?? QuestCards.title(in: seen.text) ?? seen.title
+        if byText == nil { title = Self.arcSibling(title, seen: seen) }
         var same = QuestCards.forJob(QuestCards.cards.filter { $0.title == title })
+        if let h = byText, let c = QuestCards.cards.first(where: { $0.id == h.id }) { same = [c] }
         // 同名好几个版本、各要不同的东西（Donating to Henesys 有 17 个）：看到了进度就只留对得上的那几个，别把 17 样全算成要交的
         if same.count > 1, !seen.progress.isEmpty {
             let names = Array(seen.progress.keys)
@@ -229,6 +243,8 @@ public struct QuestState: Sendable, Equatable {
         if let s = same.first?.start, let n = s.npc { st.giver = NpcFact(npc: n, place: s.place, src: .card) }
         if let n = TurnInBook.shared.start[title]?.max(by: { $0.value < $1.value })?.key { st.giver = NpcFact(npc: n, place: st.giver?.npc == n ? st.giver?.place : nil, src: .seen) }
         st.turnIn = QuestFacts.turnIn(text: title + " " + seen.text, items: st.steps.map(\.what), names: names)
+        st.matchNote = byText?.note
+        st.asksForThings = seen.text.range(of: "\\b(bring|collect|gather|get me|hunt|defeat|take out|eliminate|retrieve|obtain)\\b", options: [.regularExpression, .caseInsensitive]) != nil
         return st
     }
 }

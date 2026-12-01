@@ -309,6 +309,15 @@ public enum WalkNav {
 
     /// 现在往哪走。me：自己在小地图画面里的左右位置
     /// viewW：小地图窗口里画面有多宽（点）。图比它宽时小地图会跟着人滚动，画面里的左右比例不是整张图的
+    /// 门在这张图的哪一层：图高知道用图高，不知道用资料里这张图的门、NPC 最低的那个当底（矮图也说，隐藏门常在最上面）
+    public static func vertical(_ pack: MoguPack, map k: String, ay: Double?) -> String? {
+        guard let y = ay, let m = pack.maps[k] else { return nil }
+        let pts = m.exits.compactMap(\.ay) + ((pack.npcs ?? [:])[k] ?? [:]).values.compactMap { $0.count == 3 ? $0[2] : nil }
+        guard let h = m.h ?? pts.max(), h > 10 else { return nil }
+        let r = y / h
+        return r < 0.35 ? "最上面" : r > 0.75 ? "最下面" : nil
+    }
+
     public static func hint(_ pack: MoguPack, from: String, goal g: Goal, me: Double?, at: (x: Double?, y: Double?)? = nil, viewW: Double? = nil, mazeDone: Int? = nil) -> NavHint? {
         func arrow(_ fx: Double, _ ax: Double?, _ ay: Double?, _ what: String, _ here: String, door: Bool = false) -> NavHint {
             // 整张图里的位置都知道：1 点 = 游戏里 16 点，大图滚动也准
@@ -341,7 +350,9 @@ public enum WalkNav {
                 return NavHint(dir: .here, text: here)
             }
             let dir: NavHint.Dir = v.isEmpty ? (d < 0 ? .left : .right) : v == "上" ? (d < 0 ? .upLeft : .upRight) : (d < 0 ? .downLeft : .downRight)
-            return NavHint(dir: dir, text: "往\(d < 0 ? "左" : "右")\(v)，\(what)\(level)")
+            // 括号只留一对（箭头条按括号分两行）：“（在上面）”并进前面的括号里
+            let full = level.isEmpty || !what.hasSuffix("）") ? what + level : what.dropLast() + "，" + level.dropFirst()
+            return NavHint(dir: dir, text: "往\(d < 0 ? "左" : "右")\(v)，\(full)")
         }
         // 图内传送（迷宫、跳跳图）：走过去比按传送点难得多时，先带去该按 ↑ 的传送点
         func viaWarp(_ tx: Double, _ ty: Double) -> NavHint? {
@@ -366,8 +377,69 @@ public enum WalkNav {
         guard let r = pack.route(from: from, to: g.map), let s = r.first, let m = pack.maps[s.to] else { return nil }
         let left = r.count > 1 ? "（还有 \(r.count) 张图）" : ""
         if let e = pack.maps[from]?.exits.first(where: { $0.to == s.to }), let ax = e.ax, let ay = e.ay, let h = viaWarp(ax, ay) { return trapNote(h) }
-        if let e = pack.maps[from]?.exits.first(where: { $0.to == s.to }) { return arrow(e.fx, e.ax, e.ay, "进门去 \(m.name)\(left)", "按 ↑ 去 \(m.name)\(left)", door: true) }
+        if let e = pack.maps[from]?.exits.first(where: { $0.to == s.to }) {
+            // 隐藏门：没有蓝圈，只说“进门”玩家找不到（2026-11-30 Magic Library 顶上去 The Circulation Desk 的门）。写明看不见、大概在哪一层
+            if e.hid == true {
+                let pos = MoguPack.side(e.fx) + (vertical(pack, map: from, ay: e.ay).map { "、\($0)" } ?? "")
+                // 箭头条第一行放得下的只有十几个字：最要紧的“在哪”放前面（2026-11-30 “在左边、最上面”被省略号吃掉）
+                let h = arrow(e.fx, e.ax, e.ay, "隐藏门（看不见，站上去按 ↑ 去 \(m.name)\(left)）", "隐藏门就在这，按 ↑ 去 \(m.name)\(left)", door: true)
+                // 自己位置不知道时 arrow 只会写左右：补上高低和“看不见”
+                return h.dir == .none ? NavHint(dir: .none, text: "隐藏门在\(pos)（看不见，站上去按 ↑ 去 \(m.name)\(left)）") : h
+            }
+            return arrow(e.fx, e.ax, e.ay, "进门去 \(m.name)\(left)", "按 ↑ 去 \(m.name)\(left)", door: true)
+        }
         if let x = m.exits.first(where: { $0.to == from })?.lx { return arrow(x, nil, nil, "回 \(m.name) 的门（推测）\(left)", "门应该在这一带，按 ↑ 试试") }
         return NavHint(dir: .none, text: "找去 \(m.name) 的门（位置没记下）")
+    }
+}
+
+/// 导航条下面的示意小地图：没有小地图的室内图、或者要走隐藏门（游戏小地图上也不画）时，按资料画出这张图的门、NPC、要去的地方和自己。
+/// 坐标都是资料里的整图位置（小地图点，左上原点，1 点 = 16 像素）。
+public struct MapSketch: Equatable, Sendable {
+    public struct Spot: Equatable, Sendable { public var x: Double, y: Double, name: String }
+    public var w: Double, h: Double
+    public var doors: [Spot] = [], npcs: [Spot] = []
+    /// 要去的地方（门或 NPC）；hidden：是隐藏门
+    public var goal: Spot?, hidden = false
+    public var me: Spot?
+    /// 底图（OSMS 渲染图文件名；渲染图像素 = 整图位置 × 16）
+    public var img: String?
+    /// 显示哪一块（整图位置）：小图整张，大图只截目标和自己附近
+    public var vx = 0.0, vy = 0.0, vw = 0.0, vh = 0.0
+
+    /// show：这张图没有小地图（室内）。有小地图时只在要走隐藏门时画
+    public static func make(_ pack: MoguPack, map k: String, goal g: WalkNav.Goal, me: (x: Double?, y: Double?)?, indoor: Bool) -> MapSketch? {
+        guard let m = pack.maps[k] else { return nil }
+        var s = MapSketch(w: 0, h: 0)
+        for e in m.exits where e.hid != true { if let x = e.ax, let y = e.ay { s.doors.append(Spot(x: x, y: y, name: pack.maps[e.to]?.name ?? "")) } }
+        for (n, v) in (pack.npcs?[k] ?? [:]).sorted(by: { $0.key < $1.key }) where v.count == 3 { s.npcs.append(Spot(x: v[1], y: v[2], name: n)) }
+        if g.map == k {
+            if let x = g.ax, let y = g.ay { s.goal = Spot(x: x, y: y, name: g.label) }
+        } else if let r = pack.route(from: k, to: g.map), let st = r.first, let e = m.exits.first(where: { $0.to == st.to }), let x = e.ax, let y = e.ay {
+            s.goal = Spot(x: x, y: y, name: pack.maps[st.to]?.name ?? st.to); s.hidden = e.hid == true
+        }
+        guard indoor || s.hidden, s.goal != nil else { return nil }
+        if let x = me?.x, let y = me?.y { s.me = Spot(x: x, y: y, name: "") }
+        let all = s.doors + s.npcs + [s.goal!] + (s.me.map { [$0] } ?? [])
+        s.w = max(pack.width(k) ?? 0, (all.map(\.x).max() ?? 0) + 4)
+        s.h = max(m.h ?? 0, (all.map(\.y).max() ?? 0) + 4)
+        s.img = m.img
+        // 小图：门、NPC、目标、自己都在内、往外留一圈（渲染图四周有黑边，按图宽图高截会截歪、切掉地板）；
+        // 超过 1280×960 像素的大图（Ellinia 高 5000 像素）只截目标和自己周围，缩下去才看得清
+        let maxW = 80.0, maxH = 60.0
+        let bx0 = max(0, all.map(\.x).min()! - 14), bx1 = all.map(\.x).max()! + 14
+        let by0 = max(0, all.map(\.y).min()! - 10), by1 = all.map(\.y).max()! + 8
+        if bx1 - bx0 <= maxW && by1 - by0 <= maxH { (s.vx, s.vy, s.vw, s.vh) = (bx0, by0, bx1 - bx0, by1 - by0) }
+        else {
+            let focus = [s.goal!] + (s.me.map { [$0] } ?? [])
+            let x0 = focus.map(\.x).min()! - 12, x1 = focus.map(\.x).max()! + 12
+            let y0 = focus.map(\.y).min()! - 10, y1 = focus.map(\.y).max()! + 10
+            s.vw = min(s.w, max(x1 - x0, 50)); s.vh = min(s.h, max(y1 - y0, 34))
+            // 太细长的拉回 3:1 以内
+            s.vw = min(s.w, max(s.vw, s.vh / 1.5)); s.vh = min(s.h, max(s.vh, s.vw / 3))
+            s.vx = min(max(0, (x0 + x1) / 2 - s.vw / 2), max(0, s.w - s.vw))
+            s.vy = min(max(0, (y0 + y1) / 2 - s.vh / 2), max(0, s.h - s.vh))
+        }
+        return s
     }
 }

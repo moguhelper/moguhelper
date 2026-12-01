@@ -32,6 +32,8 @@ public enum QuestCards {
         /// 对话用的事实（从 OSMS 说明里提取，不是原文）：提到的 NPC、物品、“她/他的孩子”
         struct Talk: Decodable { var who: [String]?; var items: [String]?; var kid: String? }
         var talk: Talk?
+        /// 任务说明的指纹（QuestPrint，不是原文）
+        var fp: [UInt32]?
         var prev: [String]?
         /// 任务线里的下一个任务
         var next: String?

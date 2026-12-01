@@ -50,13 +50,19 @@ extension QuestCards {
         return titleSnap.fix(t) ?? title(prefix: t)
     }
     /// 被截断的标题（任务列表里 “First Greeting with Jake, th…”）：去掉末尾的省略号，至少 12 个字、只有一张卡的标题以它开头才算
-    static func title(prefix raw: String) -> String? {
+    /// 几张卡都以它开头（“[Forest of Patience] Sa…” 有 Diet Medicine、Anti-Aging Medicine 两张，2026-11-30）：
+    /// 看正文、进度里有没有某张卡要的东西 / 怪（Pink Anthurium），只有一张对上才给
+    static func title(prefix raw: String, text: String = "") -> String? {
         var t = raw.trimmingCharacters(in: .whitespaces)
-        while let l = t.last, l == "." || l == "…" { t.removeLast() }
+        while let l = t.last, l == "." || l == "…" || l == " " { t.removeLast() }
         let k = t.lowercased().filter { $0.isLetter || $0.isNumber }
         guard k.count >= 12 else { return nil }
         let hits = Set(cards.map(\.title).filter { $0.lowercased().filter { $0.isLetter || $0.isNumber }.hasPrefix(k) })
-        return hits.count == 1 ? hits.first : nil
+        if hits.count == 1 { return hits.first }
+        let body = text.lowercased()
+        guard hits.count > 1, !body.isEmpty else { return nil }
+        let byNeed = hits.filter { h in cards.contains { $0.title == h && $0.steps.contains { $0.what.map { body.contains($0.lowercased()) } ?? false } } }
+        return byNeed.count == 1 ? byNeed.first : nil
     }
     /// 正文里现在这个任务：正文开头可能先是任务线的名字（它常常也是第一个任务的标题），后面才是现在这个任务。
     /// 前 160 个字里先出现的是任务线名、后面又出现这条线里的别的任务 → 取后面那个；只有一个而且就在开头 → 取它。都不是 nil
