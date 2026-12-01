@@ -14,10 +14,15 @@ public enum LevelPlan {
         /// 从现在这张图走几张图（不知道就 nil）
         public var hops: Int?
         public var score: Double
+        /// 每小时大概多少经验：实测（自己在这张图打过 10 分钟以上）或按实测比例换算的估算；没有实测数据时 nil
+        public var perHour: Int? = nil
+        /// 自己在这张图打过几分钟（实测）
+        public var measured: Int? = nil
         /// 面板一行：“Ant Tunnel I · 僵尸蘑菇 Lv.24 ×18 · 一轮约 2,300 经验 · 走 3 张图”
         public var line: String {
             let m = mobs.prefix(2).map { "\(MobIndex.zh($0.name) ?? $0.name) Lv.\($0.lv) ×\($0.n)" }.joined(separator: "、")
-            return "\(MapNames.short(name)) · \(m) · 一轮约 \(round.formatted()) 经验" + (hops.map { $0 == 0 ? " · 就在这张图" : " · 走 \($0) 张图" } ?? "")
+            let rate = perHour.map { " · 每小时约 \($0.formatted()) 经验" + (measured.map { "（你打过 \($0) 分钟）" } ?? "（估算）") } ?? " · 一轮约 \(round.formatted()) 经验"
+            return "\(MapNames.short(name)) · \(m)" + rate + (hops.map { $0 == 0 ? " · 就在这张图" : " · 走 \($0) 张图" } ?? "")
         }
     }
 
@@ -27,7 +32,8 @@ public enum LevelPlan {
     /// 按等级推荐打怪的图：每张图把等级合适的怪“经验 × 只数”加起来，按刷怪上限折算；
     /// 图上有比自己高 5 级以上的怪（会被打死）、BOSS 图、城镇不算。再按远近稍微扣一点。
     /// stats：自己的属性（读到了的话）——按平均伤害算打一只要几下、按命中算打得中的比例，排“打一下得多少经验”
-    public static func spots(level: Int, pack: MoguPack, from: String?, stats: CharStats? = nil, limit: Int = 5) -> [Spot] {
+    /// measured：自己打过的图（图 key → 每小时经验、打了几分钟），10 分钟以上才算（2026-11-30：推荐用上自己的真实效率）
+    public static func spots(level: Int, pack: MoguPack, from: String?, stats: CharStats? = nil, limit: Int = 5, measured: [String: (perHour: Int, minutes: Int)] = [:]) -> [Spot] {
         let ok = band(level)
         var cands: [Spot] = []
         for (k, ms) in pack.mobs ?? [:] {
@@ -57,7 +63,22 @@ public enum LevelPlan {
             let base = hitsAll > 0 ? eff / max(1, hitsAll / Double(max(1, counts.reduce(0, +)))) * scale : Double(round)
             cands.append(Spot(key: k, name: m.name, names: order.map { names[$0] }, lvs: order.map { lvs[$0] }, counts: order.map { counts[$0] }, round: round, hops: nil, score: base))
         }
-        // 先按经验挑前 20 张，再算远近（算路要时间）
+        // 自己打过的图：实测每小时经验 ÷ 估算分 = 换算比例（取中位数），估算的图也换成每小时经验；
+        // 打得越久越信实测（30 分钟以上全信），没打过的用换算的估算
+        let real = cands.compactMap { c in measured[c.key].flatMap { $0.minutes >= 10 && c.score > 0 ? (c.key, Double($0.perHour) / c.score, $0) : nil } }
+        if !real.isEmpty {
+            // 偏低的中位数：宁可低估没打过的图，别让估算盖过自己的真实数据
+            let ratio = real.map(\.1).sorted()[(real.count - 1) / 2]
+            for i in cands.indices {
+                let est = cands[i].score * ratio
+                if let m = measured[cands[i].key], m.minutes >= 10 {
+                    let w = min(1, Double(m.minutes) / 30)
+                    cands[i].perHour = Int(Double(m.perHour) * w + est * (1 - w)); cands[i].measured = m.minutes
+                } else { cands[i].perHour = Int(est) }
+                cands[i].score = Double(cands[i].perHour ?? 0)
+            }
+        }
+        // 先按经验挑前 40 张，再算远近（算路要时间）
         var top = Array(cands.sorted { ($0.score, $1.key) > ($1.score, $0.key) }.prefix(40))
         for i in top.indices {
             if let f = from { top[i].hops = f == top[i].key ? 0 : pack.route(from: f, to: top[i].key)?.count }

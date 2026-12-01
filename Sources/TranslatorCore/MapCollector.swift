@@ -10,7 +10,11 @@ public struct MapSample: Sendable {
     public var rings: [CGPoint]                // 蓝圈
     public var npcs: [CGPoint] = []            // 绿点（NPC）
     public var view: CGSize
+    /// 小地图画面（不含边框、标题）在截图里的左上角（点）。在游戏小地图上画标记用
+    public var origin: CGPoint = .zero
     public var pix: MiniPix? = nil
+    /// 后台已经按形状对好的结果（哪张图、结果；nil = 对不上），不在主线程算
+    public var hit: (k: String, h: MiniMatch.Hit?)? = nil
     public init(titlePrint: Int, me: CGPoint?, rings: [CGPoint], view: CGSize) { self.titlePrint = titlePrint; self.me = me; self.rings = rings; self.view = view }
 }
 
@@ -59,6 +63,9 @@ public struct WalkedMap: Codable, Sendable, Equatable {
     public var isTown: Bool? = nil, cap: Int? = nil, rate: Double? = nil
     /// 知识包才有：OSMS 整图渲染的文件名（https://osmsdataexplorer.com/data/maps/<img>.webp），app 下到本机当导航小地图的底图
     public var img: String? = nil
+    /// 知识包才有：OSMS 小地图原图的编号（https://osmsdataexplorer.com/data/current/images/maps/<mm>.png）。
+    /// 游戏小地图窗口就是它 1:1 截的一块：拿窗口那块去原图上找 = 自己在整图的绝对位置（MiniMatch）
+    public var mm: String? = nil
     /// 知识包才有：这张图没有小地图（OSMS 没有 minimap_url，游戏里小地图只剩一行“街道 : 图名”，按 + 也展不开；商店、图书馆这类室内图）
     public var noMini: Bool? = nil
     /// 走通的门：同一目标图算一个
@@ -81,14 +88,16 @@ extension MiniMap {
             h = (h &* 33) &+ (k.0 > 215 ? 1 : 0)
         } }
         let W = Int(c.width) / s, H = Int(c.height) / s
-        var v = [UInt16](repeating: 0, count: max(0, W * H))
+        var v = [UInt16](repeating: 0, count: max(0, W * H)), l = [UInt8](repeating: 0, count: max(0, W * H))
         if W > 0, H > 0 { for y in 0..<H { for x in 0..<W {
             let k = p.rgb(min(p.w - 1, Int(c.minX) + x * s), min(p.h - 1, Int(c.minY) + y * s))
             v[y * W + x] = UInt16((k.0 >> 4) << 8 | (k.1 >> 4) << 4 | k.2 >> 4)
+            l[y * W + x] = MiniMatch.lum8(k.0, k.1, k.2)
         } } }
         var out = MapSample(titlePrint: h, me: me.map { CGPoint(x: ($0.x - c.minX) / S, y: ($0.y - c.minY) / S) }, rings: rings, view: CGSize(width: c.width / S, height: c.height / S))
         out.npcs = dots(p, c, s, minArea: 6, maxArea: 70, green).filter { $0.n >= 8 * s * s }.map { CGPoint(x: ($0.x - c.minX) / S, y: ($0.y - c.minY) / S) }
-        out.pix = MiniPix(w: W, h: H, v: v)
+        out.pix = MiniPix(w: W, h: H, v: v, l: l)
+        out.origin = CGPoint(x: c.minX / S, y: c.minY / S)
         return out
     }
 }
@@ -184,22 +193,114 @@ public final class MapCollector {
         return best.o
     }
     private var hintSy: (k: String, v: Double)?
+    /// 小地图原图（按图 key 给，app 从本机读）：有就每帧按形状对出绝对位置（MiniMatch）
+    public var miniRef: ((String) -> MiniMatch.Ref?)?
+    private var lastHit: (k: String, ox: Int, oy: Int)?
+    /// 后台对形状用：上次对上的位置（只在附近找）
+    public var nearHit: (k: String, ox: Int, oy: Int)? { lastHit }
+    /// 最近一次对上的时间（标记只在刚对上时画，免得标错）
+    public private(set) var hitAt = Date.distantPast
+    /// 整图位置（资料坐标）→ 小地图画面里的点。只在这张图刚对上过（2 秒内）时给
+    public func toMini(_ k: String, x: Double, y: Double) -> CGPoint? {
+        let c = calibration(k)
+        if let h = lastHit, h.k == k, Date().timeIntervalSince(hitAt) < 2 { return CGPoint(x: x - c.x - Double(h.ox), y: y - c.y - Double(h.oy)) }
+        // 没按形状对上（暗图）：用别的办法知道的位置倒推窗口偏移（自己的整图位置 − 黄点在窗口里的位置）
+        if let o = viewOff, o.k == k, Date().timeIntervalSince(o.t) < 2 { return CGPoint(x: x - o.x, y: y - o.y) }
+        return nil
+    }
+    /// 不是按形状对出来的位置（蓝圈、绿点、进门、接着推）倒推的窗口偏移：整图位置 − 黄点在窗口里的位置
+    private var viewOff: (k: String, x: Double, y: Double, t: Date)?
+    /// 自己核对准不准（2026-11-30 用户：先证明能准确定位）：
+    /// 对上位置时，小地图上看到的蓝圈 → 整图位置，和资料里最近的门差多少（累计平均、最大）
+    public private(set) var ringCheck: (n: Int, sx: Double, sy: Double, max: Double) = (0, 0, 0, 0)
+    /// 小地图原图坐标 → 资料坐标要加多少（每张图自己量：看得见的蓝圈、绿点对资料里的门、NPC）。
+    /// 两套坐标原点不一样、图标又画在点的上方，The Forest North of Ellinia 量出来稳定差 (3.2, 10.4) 格（2026-11-30）。
+    /// 量过的图用自己的；没量过的用量过的平均（一张都没有时先用 (3, 10)）
+    public var calib: [String: (sx: Double, sy: Double, n: Int)] = [:]
+    public func calibration(_ k: String) -> (x: Double, y: Double) {
+        if let c = calib[k], c.n >= 3 { return (c.sx / Double(c.n), c.sy / Double(c.n)) }
+        let all = calib.values.filter { $0.n >= 3 }
+        guard !all.isEmpty else { return (3, 10) }
+        return (all.map { $0.sx / Double($0.n) }.reduce(0, +) / Double(all.count), all.map { $0.sy / Double($0.n) }.reduce(0, +) / Double(all.count))
+    }
+    /// 进门换图时：离开前最后算的自己位置，和资料里那扇门差多少（日志用，用过就清）
+    public var exitCheck: (from: String, to: String, dx: Double, dy: Double, age: Double)?
+    private var lastSpotAt: (k: String, x: Double, y: Double, t: Date)?
+    /// 按形状对的结果（日志用）：对上了几次、没对上几次、最近一次
+    public private(set) var matchStats: (k: String, ok: Int, miss: Int, last: MiniMatch.Hit?) = ("", 0, 0, nil)
+    /// 刚从哪张图进来（进图后第一次看到黄点时按门校准位置）
+    private var arrival: (k: String, from: String, t: Date)?
+    /// 最近一次按进来的门校准（日志用）
+    public var pinned: (k: String, from: String, x: Double, y: Double, was: (x: Double?, y: Double?)?)?
+    /// 新图里通回上一张图的门（只有一扇才算，几扇分不清就不校准）
+    public func arrivalDoor(_ k: String, from: String) -> (x: Double, y: Double)? {
+        let ds = (links[k] ?? []).filter { $0.to == from }.compactMap { e in e.ax.flatMap { x in e.ay.map { (x: x, y: $0) } } }
+        return ds.count == 1 ? ds[0] : nil
+    }
     private func follow(_ k: String, _ s: MapSample) {
         if track == nil {
             let hint = widths[k].map { max(0, $0 - Double(s.view.width)) }
             let hintY = heights[k].map { max(0, $0 - Double(s.view.height)) }
-            track = MapTrack(sx: maps[k]?.sx ?? hint, sy: maps[k]?.sy ?? hintY)
+            track = MapTrack(sx: maps[k]?.sx ?? hint, sy: maps[k]?.sy ?? hintY, w: widths[k], h: heights[k])
             if maps[k]?.sx == nil, let h = hint { hintSx = (k, h) } else { hintSx = nil }
             if maps[k]?.sy == nil, let h = hintY { hintSy = (k, h) } else { hintSy = nil }
         }
         var r = track!.feed(s)
+        // 按形状对：小地图窗口那块在原图上的位置 = 绝对位置，最准，有就用它，并把滚动推算对齐（对不上时接着推）
+        if matchStats.k != k { matchStats = (k, 0, 0, nil) }
+        if let got = s.hit, got.k == k, let m = s.me {
+            if let h = got.h {
+                lastHit = (k, h.ox, h.oy); hitAt = Date()
+                // 先量这张图的偏差：看得见的蓝圈对资料里的门、绿点对 NPC（20 格以内最近的）
+                func learn(_ seen: [CGPoint], _ refs: [CGPoint]) {
+                    for g in seen {
+                        let x = Double(g.x) + Double(h.ox), y = Double(g.y) + Double(h.oy)
+                        guard let d = refs.min(by: { hypot(Double($0.x) - x, Double($0.y) - y) < hypot(Double($1.x) - x, Double($1.y) - y) }) else { continue }
+                        let c = calibration(k)
+                        // 和现在的修正差太多的（多半是别的东西）不要
+                        guard hypot(Double(d.x) - x - c.x, Double(d.y) - y - c.y) < 8 || calib[k] == nil && hypot(Double(d.x) - x, Double(d.y) - y) < 20 else { continue }
+                        var v = calib[k] ?? (0, 0, 0)
+                        if v.n >= 200 { v = (v.sx / 2, v.sy / 2, v.n / 2) }
+                        v.sx += Double(d.x) - x; v.sy += Double(d.y) - y; v.n += 1
+                        calib[k] = v
+                    }
+                }
+                learn(s.rings, doorSpots[k] ?? []); learn(s.npcs, npcSpots[k] ?? [])
+                let c = calibration(k)
+                r = (Double(m.x) + Double(h.ox) + c.x, Double(m.y) + Double(h.oy) + c.y)
+                track!.pin(x: r!.x!, y: r!.y!, me: m)
+                matchStats.ok += 1; matchStats.last = h
+                spot = r; arrival = nil
+                lastSpotAt = (k, r!.x!, r!.y!, Date())
+                // 蓝圈落在资料里的门上吗（只看 8 格以内最近的那扇，远的多半是没认出的别的东西）
+                for g in s.rings {
+                    let x = Double(g.x) + Double(h.ox) + c.x, y = Double(g.y) + Double(h.oy) + c.y
+                    if let d = (doorSpots[k] ?? []).min(by: { hypot(Double($0.x) - x, Double($0.y) - y) < hypot(Double($1.x) - x, Double($1.y) - y) }) {
+                        let dx = x - Double(d.x), dy = y - Double(d.y), e = hypot(dx, dy)
+                        if e < 20 { ringCheck.n += 1; ringCheck.sx += dx; ringCheck.sy += dy; ringCheck.max = max(ringCheck.max, e) }
+                    }
+                }
+                noteWarp(k, r)
+                return
+            }
+            matchStats.miss += 1
+        }
         // 蓝圈对上资料里的门：画面在整张图的哪里是直接看出来的，比按滚动推的准（2026-11-27 Perion 推成最上层，实际在中间层）
         if let m = s.me, let o = Self.anchor(rings: s.rings, doors: doorSpots[k] ?? [], greens: s.npcs, npcs: npcSpots[k] ?? []) {
             r = (Double(m.x + o.x), Double(m.y + o.y))
             anchored = (k, Double(o.x), Double(o.y), s.rings.count + s.npcs.count)
+            // 对上了就记住：之后接着按滚动推（以前下一帧又被滚动推的盖回去，2026-11-30 对出 361 下一秒变回 49）
+            track!.pin(x: r!.x!, y: r!.y!, me: m)
         }
+        // 刚从门进来：站在通回去的那扇门口，按它校准（蓝圈对上了就不用）
+        if let a = arrival, a.k == k, Date().timeIntervalSince(a.t) < 6, anchored?.k != k || s.rings.isEmpty, let m = s.me, let d = arrivalDoor(k, from: a.from) {
+            track!.pin(x: d.x, y: d.y, me: m)
+            pinned = (k, a.from, d.x, d.y, r); arrival = nil
+            r = (d.x, d.y)
+        } else if let a = arrival, a.k != k || Date().timeIntervalSince(a.t) >= 6 { arrival = nil }
         // 黄点这一下没看到：滚动照样记着，位置用上一次的会错，先空着
         spot = r
+        if let m = s.me, let x = r?.x, let y = r?.y { viewOff = (k, x - Double(m.x), y - Double(m.y), Date()) }
         noteWarp(k, r)
         // 只用资料推的、还没自己走出来：不存（存下的要是两头走过算出来的）
         if let v = track!.x.spare, hintSx?.k != k || abs(hintSx!.v - v) > 0.01, maps[k]?.sx.map({ abs($0 - v) > 3 }) ?? true { maps[k]?.sx = v; learnedSx = (k, v, hintSx?.k == k ? hintSx?.v : nil) }
@@ -375,7 +476,12 @@ public final class MapCollector {
             if let from = current, let last = recent.last, let me = last.s.me, first.t.timeIntervalSince(last.t) < 8 {
                 edge = (from, k, me, last.s.view, Self.near(me, recent.suffix(30).flatMap(\.s.rings)), first.s.me, first.t)
             }
+            // 进门换图：离开前最后的位置应该就在那扇门上
+            if let c = current, let l = lastSpotAt, l.k == c, let d = (links[c] ?? []).first(where: { $0.to == k && $0.ax != nil && $0.ay != nil }) {
+                exitCheck = (c, k, l.x - d.ax!, l.y - d.ay!, t.timeIntervalSince(l.t))
+            }
             edgeSpot = spot; track = nil; spot = nil
+            arrival = current.map { (k, $0, t) }
             current = k; recent = []; changed = true
         }
         entering = []
@@ -409,6 +515,7 @@ public final class MapCollector {
         if maps[k] == nil { maps[k] = WalkedMap(street: street, name: name) }
         guard k != current else { return false }
         finishEdge()
+        arrival = current.map { (k, $0, Date()) }
         current = k; recent = []; entering = []; edge = nil; track = nil; spot = nil; mazeDone = nil; lastLanding = nil
         return true
     }

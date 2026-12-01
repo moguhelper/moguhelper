@@ -107,6 +107,7 @@ public struct MoguPack: Codable, Sendable, Equatable {
                 if o.maps[k]!.w == nil { o.maps[k]!.w = m.w; o.maps[k]!.mh = m.mh }
                 if o.maps[k]!.town == nil { o.maps[k]!.town = m.town }
                 if o.maps[k]!.img == nil { o.maps[k]!.img = m.img }
+                if o.maps[k]!.mm == nil { o.maps[k]!.mm = m.mm }
                 if o.maps[k]!.noMini == nil { o.maps[k]!.noMini = m.noMini }
                 if o.maps[k]!.warps == nil { o.maps[k]!.warps = m.warps }
                 if let p = m.warpPaths { o.maps[k]!.warpPaths = Array(Set((o.maps[k]!.warpPaths ?? []) + p)).sorted() }
@@ -183,26 +184,77 @@ public struct MoguPack: Codable, Sendable, Equatable {
 
     // MARK: 找路
     public struct Step: Equatable, Sendable { public var text: String, to: String }
-    /// 走过的门连起来的最短路；没走过的反方向当作推测。走不到返回 nil
-    public func route(from: String, to: String) -> [Step]? {
+    /// 图里从 a 走到 b 要花多少（整图点，1 点 = 游戏 16 像素）：横着走 1 倍，往上爬 2.5 倍（找绳子、梯子慢），往下 1 倍。
+    /// 不知道位置的按 40 算（大约半屏）
+    public static func walkCost(_ a: (x: Double, y: Double)?, _ b: (x: Double, y: Double)?) -> Double {
+        guard let a, let b else { return 40 }
+        return abs(a.x - b.x) + 2.5 * max(0, a.y - b.y) + max(0, b.y - a.y)
+    }
+    /// 换一次图（进门、读图）大约等于走 20 点
+    public static let doorCost = 20.0
+    /// 资料里推测的反方向（只有对面有门过来、这边没写门）：多半是单向的，能不走就不走
+    static let guessCost = 300.0
+    /// 门在整图的位置
+    private func doorAt(_ k: String, to t: String) -> (x: Double, y: Double)? {
+        maps[k]?.exits.first { $0.to == t && $0.ax != nil && $0.ay != nil }.map { ($0.ax!, $0.ay!) }
+    }
+    /// 最快的路（2026-11-30 用户：高图走哪个门快、隐藏门捷径要用上；以前只看换几张图最少，一样多时按名字挑）。
+    /// 按“图里走多远、爬多高 + 换几次图”算总花费，at：自己在第一张图的整图位置（不知道就从图中间算）。
+    /// 进一张图的位置 = 那张图里通回来的门。走不到返回 nil
+    public func route(from: String, to: String, at: (x: Double, y: Double)? = nil) -> [Step]? {
         guard maps[from] != nil, maps[to] != nil else { return nil }
         if from == to { return [] }
         var back: [String: [String]] = [:]
         for (k, m) in maps { for e in m.exits { back[e.to, default: []].append(k) } }
-        var prev: [String: (from: String, text: String)] = [:], queue = [from], seen: Set<String> = [from], i = 0
-        while i < queue.count {
-            let k = queue[i]; i += 1
-            if k == to { break }
-            let hk = maps[k]!.h
-            var next: [(String, String)] = maps[k]!.exits.sorted { $0.to < $1.to }.map { ($0.to, "走\(Self.side($0.fx, ay: $0.ay, h: hk))的\($0.hid == true ? "隐藏门（站上去按 ↑）" : "门")") }
-            next += (back[k] ?? []).sorted().map { b in (b, maps[b]!.exits.first { $0.to == k }?.lx.map { "走\(Self.side($0))的门（推测，来的时候走过）" } ?? "原路返回的门（推测）") }
-            // 自由市场不是近路：出口只会把人送回进来时的那个村子，自己记的门却会连到好几个村子（2026-11-28 用户在射手村被带进带出）。
-            // 目的地不在自由市场里，就不往里走
-            for (n, t) in next where !(Self.isMarket(n) && !Self.isMarket(k) && !Self.isMarket(to)) && seen.insert(n).inserted { prev[n] = (k, t); queue.append(n) }
+        // 状态 = (这张图, 从哪张图进来的)：进来的门不同，在图里的起点就不同
+        // guessed：是从推测的门进来的（位置不知道）。这种图不许马上原路回去：等于在上一张图里瞬移（2026-11-30 Henesys → Victoria Road → Henesys）
+        struct Node: Hashable { var k: String, came: String, guessed = false }
+        let start = Node(k: from, came: "")
+        var cost: [Node: Double] = [start: 0], prev: [Node: (Node, String)] = [:], done: Set<Node> = []
+        // 小顶堆：(花费, 图名, 状态)；同样花费按图名，结果固定
+        var heap: [(c: Double, n: Node)] = [(0, start)]
+        func less(_ a: (c: Double, n: Node), _ b: (c: Double, n: Node)) -> Bool { (a.c, a.n.k, a.n.came) < (b.c, b.n.k, b.n.came) }
+        func push(_ x: (c: Double, n: Node)) {
+            heap.append(x); var i = heap.count - 1
+            while i > 0 { let p = (i - 1) / 2; if less(heap[i], heap[p]) { heap.swapAt(i, p); i = p } else { break } }
         }
-        guard prev[to] != nil else { return nil }
-        var out: [Step] = [], k = to
-        while k != from { let p = prev[k]!; out.append(Step(text: "\(p.text) → \(maps[k]!.name)", to: k)); k = p.from }
+        func pop() -> (c: Double, n: Node)? {
+            guard !heap.isEmpty else { return nil }
+            heap.swapAt(0, heap.count - 1); let top = heap.removeLast(); var i = 0
+            while true {
+                let l = 2 * i + 1, r = l + 1; var m = i
+                if l < heap.count, less(heap[l], heap[m]) { m = l }
+                if r < heap.count, less(heap[r], heap[m]) { m = r }
+                if m == i { break }; heap.swapAt(i, m); i = m
+            }
+            return top
+        }
+        func pos(_ n: Node) -> (x: Double, y: Double)? {
+            if n.came.isEmpty { return at ?? maps[n.k].flatMap { m in m.w.flatMap { w in m.h.map { (w / 2, $0 / 2) } } } }
+            return doorAt(n.k, to: n.came)
+        }
+        var goal: Node?
+        while let (_, n) = pop() {
+            guard done.insert(n).inserted else { continue }
+            if n.k == to { goal = n; break }
+            let here = pos(n), c0 = cost[n]!, hk = maps[n.k]!.h
+            var next: [(String, Double, String, Bool)] = maps[n.k]!.exits.map { e in
+                let d = e.ax.flatMap { x in e.ay.map { (x, $0) } }
+                return (e.to, Self.walkCost(here, d) + Self.doorCost, "走\(Self.side(e.fx, ay: e.ay, h: hk))的\(e.hid == true ? "隐藏门（站上去按 ↑）" : "门")", false)
+            }
+            let fwd = Set(next.map(\.0))
+            next += (back[n.k] ?? []).filter { !fwd.contains($0) }.map { b in (b, Self.guessCost, maps[b]!.exits.first { $0.to == n.k }?.lx.map { "走\(Self.side($0))的门（推测，来的时候走过）" } ?? "原路返回的门（推测）", true) }
+            // 自由市场不是近路：出口只会把人送回进来时的那个村子（2026-11-28 用户在射手村被带进带出）。目的地不在自由市场里，就不往里走
+            for (t, c, text, guess) in next where maps[t] != nil && !(Self.isMarket(t) && !Self.isMarket(n.k) && !Self.isMarket(to)) && !(n.guessed && t == n.came) {
+                let m = Node(k: t, came: n.k, guessed: guess)
+                if done.contains(m) { continue }
+                let nc = c0 + c
+                if nc < cost[m] ?? .infinity { cost[m] = nc; prev[m] = (n, text); push((nc, m)) }
+            }
+        }
+        guard var k = goal else { return nil }
+        var out: [Step] = []
+        while let p = prev[k] { out.append(Step(text: "\(p.1) → \(maps[k.k]!.name)", to: k.k)); k = p.0 }
         return out.reversed()
     }
     /// 自由市场（入口和 1~20 号房间）：图 key 是 “hiddenstreet|freemarket…”

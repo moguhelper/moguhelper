@@ -223,10 +223,13 @@ public struct NavHint: Sendable, Equatable {
         case trap }
     public var dir: Dir
     public var text: String
-    public init(dir: Dir, text: String) { self.dir = dir; self.text = text }
+    /// 导航直接给的两行（2026-11-30 用户：第一行动作和方向，第二行细节）。没有就按 text 拆
+    public var title: String? = nil, detail: String? = nil
+    public init(dir: Dir, text: String, title: String? = nil, detail: String? = nil) { self.dir = dir; self.text = text; self.title = title; self.detail = detail }
 
     /// 箭头条分两行：第一行往哪走，第二行做什么和距离
     public var lines: (String, String?) {
+        if let t = title { return (t, detail) }
         var head = text, tail: String?
         if text.hasSuffix("）"), let i = text.firstIndex(of: "（") {
             head = String(text[..<i]); tail = String(text[text.index(after: i)...].dropLast())

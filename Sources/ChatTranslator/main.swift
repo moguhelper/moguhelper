@@ -130,6 +130,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
             guard let self else { return }
             MapImages.shared.prefetchAll(self.refPack.maps.values.compactMap(\.img))
+            // 小地图原图：按形状对出自己的绝对位置（2026-11-30）
+            MiniMapOriginals.shared.prefetchAll(self.refPack.maps.values.compactMap(\.mm))
         }
         do { glossary = try Glossary.load() } catch { fatalError("词表加载失败：\(error)") }
         OCRClient.customWords = glossary.customWords
@@ -231,6 +233,13 @@ final class AppController: NSObject, NSApplicationDelegate {
         // 和聊天框 “You have lost mesos (-N)”、背包金币少了的那笔对上（前后 20 秒），记到“坐车坐船”（2026-11-30 以前 rode() 没人调用，一直是 0）
         mapCollect.onMove = { [weak self] a, b in
             guard let self else { return }
+            // 走错门：上一张图计划走的门通向别处（不是目的地本身）→ 马上说，按新位置重算
+            if let pl = self.plannedNext, pl.map == a, let want = pl.to, want != b, b != self.nav.walkGoal?.map {
+                let p = self.walkData()
+                let t = "走错了：这是 \(p.maps[b]?.name ?? b)（该进的是去 \(p.maps[want]?.name ?? want) 的门）"
+                self.wrongTurn = (t, Date().addingTimeInterval(10))
+                trace("nav: \(t)")
+            } else if let pl = self.plannedNext, pl.map == a, pl.to == b { self.wrongTurn = nil }
             let p = self.walkData()
             guard p.jumped(from: a, to: b) else { return }
             let talk = Date().timeIntervalSince(self.expMonitor.npcAt)
@@ -273,6 +282,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         nav.packNow = { [weak self] in self?.walkData() }
         nav.mapNow = { [weak self] in self?.mapCollect.current }
+        nav.huntNow = { [weak self] in self?.expMonitor.hunt.maps ?? [:] }
         nav.onWalk = { [weak self] in self?.walkPack = nil; self?.walkTick() }
         nav.stepGoalNow = { [weak self] s in guard let self else { return nil }; let left = (self.nav.quest?.steps ?? []).filter { $0.done != .yes }.flatMap { $0.kind == .kill ? [$0.what] : $0.from }
             return WalkNav.stepGoal(s, pack: self.walkData(), from: self.mapCollect.current, also: left) }
@@ -403,6 +413,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                                 links: Dictionary(packStore.packs.flatMap { pk in pk.pack.maps.map { ($0.key, $0.value.exits) } }, uniquingKeysWith: { $0 + $1 }))
         // 参照物只用资料原样的位置（自己记下的可能是按滚动推错的）；只在第一次算
         let ref = refPack
+        mapCollect.setMiniRefs(ref.maps.compactMapValues(\.mm))
         mapCollect.setDoors(Dictionary(uniqueKeysWithValues: ref.maps.compactMap { k, m in
             let d = m.exits.filter { $0.hid != true }.compactMap { e in e.ax.flatMap { x in e.ay.map { CGPoint(x: x, y: $0) } } }
             return d.isEmpty ? nil : (k, d)
@@ -451,7 +462,18 @@ final class AppController: NSObject, NSApplicationDelegate {
             if l != miniLog { miniLog = l; trace("walk: \(l)") }
             if !none, at?.x == nil, h.dir == .none { h2 = NavHint(dir: .none, text: "小地图收起来了，按小地图右上角的 + 展开，才能指方向") }
         }
+        // 走错了：上一张图计划走的门不是这扇（换图时记下的），在话前面说一句，10 秒
+        if let w = wrongTurn, Date() < w.until { let l = h2.lines; h2 = NavHint(dir: h2.dir, text: w.text + "；" + h2.text, title: w.text, detail: l.0 + (l.1.map { " · " + $0 } ?? "")) }
         nav.setWalk(hint: h2)
+        // 游戏小地图上标下一个点（门、隐藏门、NPC、怪多的地方）
+        var mark: MiniMarkModel.Mark?
+        if let k = mapCollect.current, let c = mapCollect.miniCanvas, let pt = WalkNav.nextPoint(p, from: k, goal: goal, at: at) {
+            plannedNext = (k, pt.to)
+            if let v = mapCollect.toMini(pt.x, pt.y) { mark = .init(size: c.size, at: v, text: pt.label, hidden: pt.hidden) }
+            let l = "\(k) → \(pt.label) 整图 \(Int(pt.x)),\(Int(pt.y))" + (mark.map { $0.inside ? " 标在小地图 \(Int($0.at.x)),\(Int($0.at.y))" : " 在小地图外，边上标 \(MiniMarkView.far(dx: $0.at.x - $0.size.width / 2, dy: $0.at.y - $0.size.height / 2))" } ?? "（小地图位置没对上，先不标）")
+            if l != markLog { markLog = l; trace("nav: 小地图标记 \(l)") }
+        } else { plannedNext = nil }
+        if miniMark.mark != mark { miniMark.mark = mark }
         // 示意小地图：没有小地图（室内）或要走隐藏门时，按资料画这张图
         nav.setSketch(mapCollect.current.flatMap { MapSketch.make(p, map: $0, goal: goal, me: at, indoor: p.maps[$0]?.noMini == true || mapCollect.meFx == nil && mapCollect.spot == nil) })
     }
@@ -470,6 +492,13 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// 任务导航（侧边面板）
     private let nav = NavModel()
     private lazy var navArrow = NavArrowPanel(nav)
+    /// 游戏小地图上的标记
+    private let miniMark = MiniMarkModel()
+    private lazy var miniMarkPanel = MiniMarkPanel(miniMark)
+    private var markLog = ""
+    /// 这张图计划走哪扇门（换图时核对，走错马上说）
+    private var plannedNext: (map: String, to: String?)?
+    private var wrongTurn: (text: String, until: Date)?
     private var arrowEnabled: Bool {
         get { UserDefaults.standard.object(forKey: "navArrow") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "navArrow") }
@@ -479,11 +508,16 @@ final class AppController: NSObject, NSApplicationDelegate {
     @objc private func toggleArrow() { arrowEnabled.toggle(); navArrow.movable = false; if !arrowEnabled { navArrow.hide() }; rebuildMenu() }
     /// 箭头：认自己的位置、显示 / 收起。任务窗口开着时先收起（会压在一起）
     private func arrowTick() async {
-        guard navShown || navArrow.movable, arrowEnabled, !paused, !selecting, !gameHidden, let g = locator.current else { navArrow.hide(); return }
+        guard navShown || navArrow.movable, arrowEnabled, !paused, !selecting, !gameHidden, let g = locator.current else { navArrow.hide(); miniMarkPanel.hide(); return }
         // 拖动时一直显示
-        if !navArrow.movable { guard navShown, arrowEnabled, !paused, !selecting, !gameHidden, nav.hint != nil, questLayout == nil else { navArrow.hide(); return } }
+        if !navArrow.movable { guard navShown, arrowEnabled, !paused, !selecting, !gameHidden, nav.hint != nil, questLayout == nil else { navArrow.hide(); miniMarkPanel.hide(); return } }
         let live = GameWindowLocator.liveInfo(g.windowID)
         navArrow.show(over: live?.0 ?? g.frameTopLeft, level: NSWindow.Level(rawValue: max(NSWindow.Level.floating.rawValue, (live?.1 ?? g.layer) + 1)))
+        // 小地图标记：有标记、小地图找得到才显示
+        let frame = live?.0 ?? g.frameTopLeft
+        if miniMark.mark != nil, let c = mapCollect.miniCanvas {
+            miniMarkPanel.show(at: c.offsetBy(dx: frame.minX, dy: frame.minY), level: NSWindow.Level(rawValue: max(NSWindow.Level.floating.rawValue, (live?.1 ?? g.layer) + 1)))
+        } else { miniMarkPanel.hide() }
     }
     private var navEnabled: Bool {
         get { UserDefaults.standard.object(forKey: "navEnabled") as? Bool ?? true }
@@ -1677,7 +1711,7 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
     @objc private func togglePause() { paused.toggle(); if paused { hideOverlays() }; applyMode(); rebuildMenu() }
     /// 盖在游戏画面上的翻译全收起来
-    private func hideOverlays() { questReset(); npcReset(); shopReset(); tipReset("收起"); navArrow.hide() }
+    private func hideOverlays() { questReset(); npcReset(); shopReset(); tipReset("收起"); navArrow.hide(); miniMarkPanel.hide() }
     @objc private func clearHistory() { trace("chat: 清空记录"); history.removeAll(); chatHistory.clear(); shopHistory.clear(); side.show(history); side.showShop([]) }
 
     /// 重新启动自己（授权屏幕录制后需要重启才生效）

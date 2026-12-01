@@ -20,6 +20,10 @@ final class MapCollectModel: ObservableObject {
         // 地图只用数据包：自己记的读花了反而带错路（用户 2026-11-30 定）；collector.maps 只是这次走过的图（认图用），不存
         collector = MapCollector(maps: [:]); maps = [:]
         met = (try? Data(contentsOf: metURL)).flatMap { try? JSONDecoder().decode(NpcBook.self, from: $0) } ?? NpcBook()
+        // 小地图坐标校准（每张图量出来的偏差）：只有数字
+        if let d = try? Data(contentsOf: calibURL), let v = try? JSONDecoder().decode([String: [Double]].self, from: d) {
+            collector.calib = v.compactMapValues { $0.count == 3 ? ($0[0], $0[1], Int($0[2])) : nil }
+        }
         mobs = (try? Data(contentsOf: mobsURL)).flatMap { try? JSONDecoder().decode(MobSeen.self, from: $0) } ?? MobSeen()
     }
 
@@ -34,12 +38,22 @@ final class MapCollectModel: ObservableObject {
         return n - 1
     }
     /// 资料里看得见的门的整图位置（和带路用的同一套坐标）
+    /// 小地图画面在游戏窗口里的位置（左上原点的点，含标题栏）。画标记用
+    private(set) var miniCanvas: CGRect?
+    /// 整图位置 → 小地图画面里的点（这张图刚按形状对上过才给）
+    func toMini(_ x: Double, _ y: Double) -> CGPoint? { guard !noMiniMap, let k = current else { return nil }; return collector.toMini(k, x: x, y: y) }
+    /// 小地图原图（图 key → 原图编号），定位时按形状对
+    func setMiniRefs(_ mm: [String: String]) {
+        guard collector.miniRef == nil, !mm.isEmpty else { return }
+        collector.miniRef = { k in guard let n = mm[k] else { return nil }; return MainActor.assumeIsolated { MiniMapOriginals.shared.ref(n) } }
+        trace("collect: 有小地图原图编号的图 \(mm.count) 张（按形状对位置）")
+    }
     func setDoors(_ d: @autoclosure () -> [String: [CGPoint]], npcs n: @autoclosure () -> [String: [CGPoint]], warps wp: @autoclosure () -> [String: [Warp]] = [:]) {
         if collector.warpSpots.isEmpty { let v = wp(); if !v.isEmpty { collector.warpSpots = v; trace("collect: 资料里有图内传送点的图 \(v.count) 张") } }
         if collector.doorSpots.isEmpty { let v = d(); if !v.isEmpty { collector.doorSpots = v; trace("collect: 资料里有门位置的图 \(v.count) 张（蓝圈对门定位）") } }
         if collector.npcSpots.isEmpty { let v = n(); if !v.isEmpty { collector.npcSpots = v; trace("collect: 资料里有 NPC 位置的图 \(v.count) 张（绿点对 NPC 定位）") } }
     }
-    private var anchorLog = ""
+    private var anchorLog = "", matchLogKey = "", matchLogN = -1, ringLogN = -1
     func setReference(_ l: [(String, (String, String))], widths: @autoclosure () -> [String: Double] = [:], heights: @autoclosure () -> [String: Double] = [:], links: @autoclosure () -> [String: [WalkedExit]] = [:]) {
         if collector.links.isEmpty { let v = links(); if !v.isEmpty { collector.links = v; trace("collect: 资料里的门连接 \(v.count) 张图（标题认花了按相邻的图猜）") } }
         if let s = collector.learnedSx { trace("collect: \(s.k) 整图比画面多 \(Int(s.v)) 点（自己走出来的；资料推的 \(s.hint.map { String(Int($0)) } ?? "无")）"); collector.learnedSx = nil }
@@ -97,6 +111,11 @@ final class MapCollectModel: ObservableObject {
 
     // MARK: 每张图有哪些怪（没有怪物资料时）
     @Published private(set) var mobs = MobSeen()
+    private var calibURL: URL { dir.appendingPathComponent("小地图校准.json") }
+    private func saveCalib() {
+        let v = collector.calib.mapValues { [$0.sx, $0.sy, Double($0.n)] }
+        if let d = try? JSONEncoder().encode(v) { try? d.write(to: calibURL, options: .atomic) }
+    }
     private var mobsURL: URL { dir.appendingPathComponent("mymobs.json") }
     private var mobAt = Date.distantPast
     private func saveMobs() { if let d = try? JSONEncoder().encode(mobs) { try? d.write(to: mobsURL, options: .atomic) } }
@@ -254,7 +273,19 @@ final class MapCollectModel: ObservableObject {
         guard let img = await withTimeout(2, { await locator.capture(g, rect: area, outputScale: 2) }) else { return }
         // 标题文字：左边约 42 点是地区图标
         let title = CGRect(x: (b.minX - area.minX + 44) * 2, y: (b.minY - area.minY + 22) * 2, width: (b.width - 50) * 2, height: 44 * 2)
-        guard let s = await Task.detached(operation: { MiniMap.sample(img, scale: 2, title: title) }).value else { lastFind = .distantPast; return }
+        // 按形状对放在后台算（整张找要几十毫秒）：用现在这张图的原图，上次对上的附近先找，找不到再整张
+        let k0 = collector.current, ref = k0.flatMap { collector.miniRef?($0) }, near = collector.nearHit.flatMap { $0.k == k0 ? (ox: $0.ox, oy: $0.oy) : nil }
+        guard let s = await Task.detached(operation: { () -> MapSample? in
+            guard var s = MiniMap.sample(img, scale: 2, title: title) else { return nil }
+            if let k0, let ref, let pix = s.pix, s.me != nil {
+                var h = MiniMatch.locate(pix, in: ref, near: near) ?? (near != nil ? MiniMatch.locate(pix, in: ref) : nil)
+                // 小地图放得下整张图（不会滚）：原图就画在窗口正中，位置是定的，不用对形状（暗图对不出形状也一样准，2026-11-30 穷举）
+                if h == nil, ref.w <= pix.w, ref.h <= pix.h { h = MiniMatch.Hit(ox: -(pix.w - ref.w) / 2, oy: -(pix.h - ref.h) / 2, score: 0, second: .infinity) }
+                s.hit = (k0, h)
+            }
+            return s
+        }).value else { lastFind = .distantPast; return }
+        miniCanvas = CGRect(x: area.minX + s.origin.x, y: area.minY + s.origin.y, width: s.view.width, height: s.view.height)
         let now = Date()
         if collector.needsTitle(s) {
             if s.titlePrint != ocrPrint {
@@ -293,6 +324,27 @@ final class MapCollectModel: ObservableObject {
             collector.warpUsed = nil
             trace("collect: 用了图内传送 \(u.k) \(u.path)\(u.trap ? "（陷阱，回起点）" : "")")
             maps = collector.maps
+        }
+        // 按形状对：每 20 次记一行（对上几次、没对上几次、最近一次差多少），换图时也记
+        let ms = collector.matchStats
+        if ms.ok + ms.miss > 0, ms.ok + ms.miss != matchLogN, (ms.ok + ms.miss) % 20 == 0 || ms.k != matchLogKey {
+            matchLogKey = ms.k; matchLogN = ms.ok + ms.miss
+            trace("collect: 按形状对 \(ms.k) 对上 \(ms.ok) 次、没对上 \(ms.miss) 次\(ms.last.map { String(format: "，最近偏移 %d,%d 差 %.2f（第二像 %.2f）", $0.ox, $0.oy, $0.score, $0.second) } ?? "")")
+        }
+        if let e = collector.exitCheck {
+            collector.exitCheck = nil
+            let ref = collector.reference; let n = { (k: String) in ref[k]?.name ?? k }
+            trace(String(format: "collect: 定位核对·进门 %@ → %@：进门前 %.1f 秒算的位置离资料里的门 左右 %+.0f 上下 %+.0f 格（1 格 = 游戏 16 像素）", n(e.from), n(e.to), e.age, e.dx, e.dy))
+        }
+        let rc = collector.ringCheck
+        if rc.n > 0, rc.n / 20 != ringLogN { ringLogN = rc.n / 20
+            let c = collector.calibration(ms.k)
+            trace(String(format: "collect: 定位核对·蓝圈 %d 次（已按这张图的校准 %+.1f,%+.1f 修正）：还差 左右 %+.1f 上下 %+.1f 格，最多差 %.1f 格；已校准 %d 张图", rc.n, c.x, c.y, rc.sx / Double(rc.n), rc.sy / Double(rc.n), rc.max, collector.calib.count))
+            saveCalib()
+        }
+        if let p = collector.pinned {
+            collector.pinned = nil
+            trace("collect: 从 \(p.from) 进来，按门校准位置 \(Int(p.x)),\(Int(p.y))（滚动推的是 \(p.was.map { "\($0.x.map { String(Int($0)) } ?? "?"),\($0.y.map { String(Int($0)) } ?? "?")" } ?? "无")）")
         }
         if let a = collector.anchored { let l = "\(a.k) \(Int(a.dx)),\(Int(a.dy))"; if l != anchorLog { anchorLog = l; trace("collect: 蓝圈绿点对上 \(a.k) 画面偏移 \(l)（看到 \(a.n) 个参照）") } }
         if fed {

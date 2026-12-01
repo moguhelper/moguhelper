@@ -331,6 +331,65 @@ public enum WalkNav {
         return r < 0.35 ? "最上面" : r > 0.75 ? "最下面" : nil
     }
 
+    /// 这张图里下一个要去的点（整图位置）：目标就在这张图就是目标，否则是最快路线上的下一扇门。
+    /// 在游戏小地图上标红圈用（2026-11-30 用户：标在自己在看的小地图上，看黄点和红圈就会走）
+    public struct Point: Sendable, Equatable { public var x: Double, y: Double, label: String, hidden: Bool, isDoor: Bool; public var to: String? = nil }
+    public static func nextPoint(_ pack: MoguPack, from k: String, goal g: Goal, at: (x: Double?, y: Double?)?) -> Point? {
+        if g.map == k {
+            guard let x = g.ax, let y = g.ay else { return nil }
+            return Point(x: x, y: y, label: g.label.components(separatedBy: "（")[0], hidden: false, isDoor: false)
+        }
+        let me = at.flatMap { a in a.x.flatMap { x in a.y.map { (x: x, y: $0) } } }
+        guard let r = pack.route(from: k, to: g.map, at: me), let st = r.first,
+              let e = pack.maps[k]?.exits.first(where: { $0.to == st.to }), let x = e.ax, let y = e.ay else { return nil }
+        let name = pack.maps[st.to]?.name ?? st.to
+        return Point(x: x, y: y, label: (e.hid == true ? "隐藏门 → " : "门 → ") + (name.components(separatedBy: ", ").last ?? name), hidden: e.hid == true, isDoor: true, to: st.to)
+    }
+
+    /// 隐藏门旁边挨着别的门（隐藏的、看得见的都算）：自己的位置算偏一点就进错，按顺序说是第几个。
+    /// 同一竖排（左右差 12 点以内）按从上往下数；同一层挨着（高低差 10、左右 30 以内）按从左往右数。
+    /// 例：“这一竖排 3 个门，从上往下第 2 个，在去 Forest Up North VIII 的下面”（2026-11-30 The Forest North of Ellinia 进错洞；全部图 53 个这样的隐藏门）
+    /// 第一行：方向 + 去哪（“往左上 · 隐藏门 → Forest Up North VII”）；到门口了、就在这这类原样
+    static func twoLines(_ h: NavHint, what: String) -> (String, String?) {
+        let head = h.text.components(separatedBy: "，")[0]
+        if h.text.hasPrefix("到门口了") || h.text.hasPrefix("隐藏门就在这") || h.text.hasPrefix("按 ↑") { return ("到门口了 · \(what)", nil) }
+        if head.hasPrefix("往") { return ("\(head) · \(what)", nil) }
+        if h.text.hasPrefix("门在这一带") { return ("就在这一带 · \(what)", nil) }
+        return (what, nil)
+    }
+    /// 图名太长只留最后一段（Tree Dungeon, Forest Up North VII → Forest Up North VII）
+    static func shortName(_ n: String) -> String { n.components(separatedBy: ", ").last ?? n }
+    /// 话里的高低（在上面、在下面、可能在上面一层）
+    static func level(_ t: String) -> String? { t.contains("可能在上面一层") ? "高低看不出，可能在上面一层" : t.contains("在上面") ? "在上面" : t.contains("在下面") ? "在下面" : nil }
+    public static func stackNote(_ pack: MoguPack, map k: String, door e: WalkedExit, short: Bool) -> String? {
+        guard let n = stackNote(pack, map: k, door: e) else { return nil }
+        guard short else { return n }
+        // “这一竖排 4 个门，从上往下第 2 个，在去 Forest Up North VIII 的下面” → “竖排第 2 个（在 VIII 下面）”
+        let p = n.components(separatedBy: "，")
+        guard p.count == 3 else { return n }
+        let kind = p[0].contains("竖排") ? "竖排" : "这排"
+        let nth = p[1].replacingOccurrences(of: "从上往下", with: "").replacingOccurrences(of: "从左往右", with: "")
+        // 邻居名字：编号结尾（VIII、2）只说编号，别的说全名
+        guard let a = p[2].range(of: "在去 "), let b = p[2].range(of: " 的", options: .backwards) else { return n }
+        let name = String(p[2][a.upperBound..<b.lowerBound]), side = String(p[2][b.upperBound...])
+        let last = name.split(separator: " ").last.map(String.init) ?? name
+        let tag = last.allSatisfy({ "IVX".contains($0) }) || Int(last) != nil ? last : shortName(name)
+        return "\(kind)\(nth)（在 \(tag) \(side)）"
+    }
+    public static func stackNote(_ pack: MoguPack, map k: String, door e: WalkedExit) -> String? {
+        guard let x = e.ax, let y = e.ay else { return nil }
+        let all = (pack.maps[k]?.exits ?? []).filter { $0.ax != nil && $0.ay != nil }
+        let col = all.filter { abs($0.ax! - x) <= 12 }
+        let row = all.filter { abs($0.ay! - y) <= 10 && abs($0.ax! - x) <= 30 }
+        let vertical = col.count >= row.count
+        let group = (vertical ? col : row).sorted { vertical ? $0.ay! < $1.ay! : $0.ax! < $1.ax! }
+        guard group.count >= 2, let i = group.firstIndex(where: { $0.to == e.to && $0.ax == x && $0.ay == y }) else { return nil }
+        func short(_ t: String) -> String { let n = pack.maps[t]?.name ?? t; return n.components(separatedBy: ", ").last ?? n }
+        let (before, after) = vertical ? ("下面", "上面") : ("右边", "左边")
+        let near = i > 0 ? "在去 \(short(group[i - 1].to)) 的\(before)" : "在去 \(short(group[i + 1].to)) 的\(after)"
+        return "这一\(vertical ? "竖排" : "排") \(group.count) 个门，\(vertical ? "从上往下" : "从左往右")第 \(i + 1) 个，\(near)"
+    }
+
     public static func hint(_ pack: MoguPack, from: String, goal g: Goal, me: Double?, at: (x: Double?, y: Double?)? = nil, viewW: Double? = nil, mazeDone: Int? = nil) -> NavHint? {
         func arrow(_ fx: Double, _ ax: Double?, _ ay: Double?, _ what: String, _ here: String, door: Bool = false) -> NavHint {
             // 整张图里的位置都知道：1 点 = 游戏里 16 点，大图滚动也准
@@ -387,7 +446,9 @@ public enum WalkNav {
             }
             return trapNote(arrow(x, g.ax, g.ay, g.label.components(separatedBy: "（")[0], "就在这一带"))
         }
-        guard let r = pack.route(from: from, to: g.map), let s = r.first, let m = pack.maps[s.to] else { return nil }
+        // 从自己现在站的地方算最快的路（高图里挑近的门、能走隐藏门捷径就走）
+        let me2 = at.flatMap { a in a.x.flatMap { x in a.y.map { (x: x, y: $0) } } }
+        guard let r = pack.route(from: from, to: g.map, at: me2), let s = r.first, let m = pack.maps[s.to] else { return nil }
         let left = r.count > 1 ? "（还有 \(r.count) 张图）" : ""
         if let e = pack.maps[from]?.exits.first(where: { $0.to == s.to }), let ax = e.ax, let ay = e.ay, let h = viaWarp(ax, ay) { return trapNote(h) }
         if let e = pack.maps[from]?.exits.first(where: { $0.to == s.to }) {
@@ -395,11 +456,22 @@ public enum WalkNav {
             if e.hid == true {
                 let pos = MoguPack.side(e.fx) + (vertical(pack, map: from, ay: e.ay).map { "、\($0)" } ?? "")
                 // 箭头条第一行放得下的只有十几个字：最要紧的“在哪”放前面（2026-11-30 “在左边、最上面”被省略号吃掉）
-                let h = arrow(e.fx, e.ax, e.ay, "隐藏门（看不见，站上去按 ↑ 去 \(m.name)\(left)）", "隐藏门就在这，按 ↑ 去 \(m.name)\(left)", door: true)
+                // 一竖排叠着好几个隐藏门（The Forest North of Ellinia 左边 VIII、VII、II）：自己的高低算偏一点就进错洞，按顺序说是第几个
+                let stack = stackNote(pack, map: from, door: e).map { "\($0)，" } ?? ""
+                let h = arrow(e.fx, e.ax, e.ay, "隐藏门（\(stack)看不见，站上去按 ↑ 去 \(m.name)\(left)）", "隐藏门就在这\(stack.isEmpty ? "，" : "（\(stack.dropLast())）")按 ↑ 去 \(m.name)\(left)", door: true)
                 // 自己位置不知道时 arrow 只会写左右：补上高低和“看不见”
-                return h.dir == .none ? NavHint(dir: .none, text: "隐藏门在\(pos)（看不见，站上去按 ↑ 去 \(m.name)\(left)）") : h
+                var out = h.dir == .none ? NavHint(dir: .none, text: "隐藏门在\(pos)（看不见，站上去按 ↑ 去 \(m.name)\(left)）") : h
+                out.title = twoLines(out, what: "隐藏门 → \(shortName(m.name))").0
+                out.detail = ([stackNote(pack, map: from, door: e, short: true), out.dir == .none ? "在\(pos)" : nil, "看不见，站上去按 ↑", level(out.text), r.count > 1 ? "还有 \(r.count) 张图" : nil] as [String?]).compactMap { $0 }.joined(separator: " · ")
+                return out
             }
-            return arrow(e.fx, e.ax, e.ay, "进门去 \(m.name)\(left)", "按 ↑ 去 \(m.name)\(left)", door: true)
+            // 看得见的门挨在一起（Free Market Entrance 一排门）：一样按顺序说
+            let stack = stackNote(pack, map: from, door: e)
+            var out = arrow(e.fx, e.ax, e.ay, "进门去 \(m.name)\(stack.map { "（\($0)）" } ?? left)", "按 ↑ 去 \(m.name)\(stack.map { "（\($0)）" } ?? left)", door: true)
+            out.title = twoLines(out, what: "门 → \(shortName(m.name))").0
+            out.detail = ([stackNote(pack, map: from, door: e, short: true), out.dir == .up || out.dir == .here ? "按 ↑" : nil, level(out.text), r.count > 1 ? "还有 \(r.count) 张图" : nil] as [String?]).compactMap { $0 }.joined(separator: " · ")
+            if out.detail?.isEmpty == true { out.detail = nil }
+            return out
         }
         if let x = m.exits.first(where: { $0.to == from })?.lx { return arrow(x, nil, nil, "回 \(m.name) 的门（推测）\(left)", "门应该在这一带，按 ↑ 试试") }
         return NavHint(dir: .none, text: "找去 \(m.name) 的门（位置没记下）")
@@ -420,7 +492,7 @@ public struct MapSketch: Equatable, Sendable {
     /// 显示哪一块（整图位置）：小图整张，大图只截目标和自己附近
     public var vx = 0.0, vy = 0.0, vw = 0.0, vh = 0.0
 
-    /// show：这张图没有小地图（室内）。有小地图时只在要走隐藏门时画
+    /// indoor：这张图没有小地图（室内，或小地图收起来了、又不知道自己在哪）。有小地图的图不画
     public static func make(_ pack: MoguPack, map k: String, goal g: WalkNav.Goal, me: (x: Double?, y: Double?)?, indoor: Bool) -> MapSketch? {
         guard let m = pack.maps[k] else { return nil }
         var s = MapSketch(w: 0, h: 0)
@@ -428,10 +500,11 @@ public struct MapSketch: Equatable, Sendable {
         for (n, v) in (pack.npcs?[k] ?? [:]).sorted(by: { $0.key < $1.key }) where v.count == 3 { s.npcs.append(Spot(x: v[1], y: v[2], name: n)) }
         if g.map == k {
             if let x = g.ax, let y = g.ay { s.goal = Spot(x: x, y: y, name: g.label) }
-        } else if let r = pack.route(from: k, to: g.map), let st = r.first, let e = m.exits.first(where: { $0.to == st.to }), let x = e.ax, let y = e.ay {
+        } else if let r = pack.route(from: k, to: g.map, at: me.flatMap { a in a.x.flatMap { x in a.y.map { (x: x, y: $0) } } }), let st = r.first, let e = m.exits.first(where: { $0.to == st.to }), let x = e.ax, let y = e.ay {
             s.goal = Spot(x: x, y: y, name: pack.maps[st.to]?.name ?? st.to); s.hidden = e.hid == true
         }
-        guard indoor || s.hidden, s.goal != nil else { return nil }
+        // 只在没有小地图的室内图画（2026-11-30 用户：有小地图的图里另画一张对不上、看不懂，箭头带过去就行；以前要走隐藏门时也画）
+        guard indoor, s.goal != nil else { return nil }
         if let x = me?.x, let y = me?.y { s.me = Spot(x: x, y: y, name: "") }
         let all = s.doors + s.npcs + [s.goal!] + (s.me.map { [$0] } ?? [])
         s.w = max(pack.width(k) ?? 0, (all.map(\.x).max() ?? 0) + 4)

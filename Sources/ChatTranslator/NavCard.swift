@@ -85,9 +85,11 @@ final class NavModel: ObservableObject {
     var plan: (spots: [LevelPlan.Spot], picks: [QuestPlanner.Pick]) {
         guard let lv = myLevel(), let pack = packNow?() else { return ([], []) }
         let at = mapNow?() ?? nil
-        let key = "\(lv)|\(at ?? "")|\(activeTitles.sorted().joined(separator: ","))|\(JobName.current ?? "")|\(doneTitles.count)|\(myStats?.accuracy ?? 0)|\(myStats?.attackMax ?? 0)"
+        let hunt = huntNow?() ?? [:]
+        let key = "\(lv)|\(at ?? "")|\(hunt.values.reduce(0) { $0 + $1.minutes / 10 })|\(activeTitles.sorted().joined(separator: ","))|\(JobName.current ?? "")|\(doneTitles.count)|\(myStats?.accuracy ?? 0)|\(myStats?.attackMax ?? 0)"
         if let c = planCache, c.key == key, Date().timeIntervalSince(c.at) < 20 { return (c.spots, c.picks) }
-        let spots = LevelPlan.spots(level: lv, pack: pack, from: at, stats: myStats, limit: 4)
+        let real = hunt.compactMapValues { h -> (perHour: Int, minutes: Int)? in h.minutes >= 10 ? (h.exp * 60 / h.minutes, h.minutes) : nil }
+        let spots = LevelPlan.spots(level: lv, pack: pack, from: at, stats: myStats, limit: 4, measured: real)
         let picks = QuestPlanner.available(level: lv, active: Set(activeTitles), done: doneTitles, pack: pack, from: at, limit: 4)
         planCache = (key, Date(), spots, picks)
         trace("plan: Lv \(lv) 在 \(at ?? "?")：推荐打怪 \(spots.map(\.line)) | 能接 \(picks.map(\.line))")
@@ -95,6 +97,8 @@ final class NavModel: ObservableObject {
     }
     /// 从升级助手卡点的去处（“打 X（图）” / “找 NPC（图）”），面板上高亮
     @Published private(set) var planGoal: String?
+    /// 自己每张图的打怪记录（经验统计给）：推荐按真实效率排
+    var huntNow: (() -> [String: HuntMap])?
     func goHunt(_ s: LevelPlan.Spot) {
         guard let pack = packNow?(), let m = s.mobs.first else { return }
         let g = WalkNav.mobGoal(m.name, s.key, s.name, pack)
