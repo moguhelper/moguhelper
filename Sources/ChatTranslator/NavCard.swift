@@ -238,7 +238,6 @@ final class NavModel: ObservableObject {
     var hereIsTown: (() -> Bool)?
     /// 走过的图（按名字）→ 可以带去
     var walkMap: ((String) -> WalkNav.Goal?)?
-    var tipTitle: String? { target.flatMap { QuestTips.title(text: $0.en ?? "", items: tipItems) } }
     /// 知道交给谁：点哪个按钮，下面只写哪个（用户定，别混在一起）
     var stepwise: Bool { target != nil && endNpc != nil }
     var stepLines: [(String, State)] {
@@ -265,7 +264,10 @@ final class NavModel: ObservableObject {
     var stepTip: String? {
         let k: String
         switch goal { case .start: k = "start"; case .find(let n): k = n; default: k = "end" }
-        return QuestTips.part(k, text: target?.en ?? "", items: tipItems)
+        // 任务经验没写这一步：用这样东西自己的经验（店里买、找谁做、哪里捡）
+        if let p = QuestTips.part(k, text: target?.en ?? "", items: tipItems) { return p }
+        if case .find(let n) = goal { return QuestTips.tip(n)?.tip }
+        return nil
     }
     var fromNpc: String? { fromText?.components(separatedBy: "（")[0] }
     /// 交给谁（判断层 QuestFacts）：经验、任务卡 → 正文 → 任务线推断；都没有就是不知道，不拿接任务的人顶上
@@ -273,7 +275,6 @@ final class NavModel: ObservableObject {
     var endNpc: String? { turnIn?.npc }
     /// 要做的事知不知道、能不能交（三种：能 / 不能 / 不知道）
     var stepsKnown: Bool { quest.map { !$0.steps.isEmpty || $0.talkOnly } ?? false }
-    var readyTri: Tri { quest?.ready ?? .unknown }
     var factsText: String { quest?.summary ?? "没有任务" }
 
     // MARK: 任务模型（QuestState）：面板只照它画
@@ -423,7 +424,7 @@ final class NavModel: ObservableObject {
             switch goal {
             case .find(let n), .mob(let n):
                 let p = seenPlaces?(n).first
-                h = NavHint(dir: .none, text: p.map { "\(name(n)) 在 \($0)，这张图还没走过" } ?? WalkNav.anyMob(target?.en ?? "").map { "\(name(n))：\($0)" } ?? "还不知道 \(name(n)) 在哪")
+                h = NavHint(dir: .none, text: p.map { "\(name(n)) 在 \($0)，这张图还没走过" } ?? QuestTips.tip(n).map { "\(name(n))：\($0.tip)" } ?? WalkNav.anyMob(target?.en ?? "").map { "\(name(n))：\($0)" } ?? "还不知道 \(name(n)) 在哪")
             case .start: h = target?.accepted == true ? nil : fromText.map { NavHint(dir: .none, text: "找 \($0)，还没见过") }
             default: h = endText.map { NavHint(dir: .none, text: "找 \($0)，还没见过") }
             }

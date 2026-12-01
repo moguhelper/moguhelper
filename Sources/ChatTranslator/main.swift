@@ -227,6 +227,17 @@ final class AppController: NSObject, NSApplicationDelegate {
         // 认任务正文里的人名：见过的 + 资料里有位置的 + 任务卡上所有发任务、交任务的人（OSMS 全量）
         nav.npcNames = { [weak self] in Array(Set((self?.walkData().npcs ?? [:]).values.flatMap(\.keys)).union(QuestCards.npcNames)) }
         // 小地图只由走图记录识别一路；室内一行标题、识别卡住的提示也从它来
+        // 坐车（出租车 Regular Cab 等）：刚和 NPC 说过话、一下跳到没有门连着的图 → 交通费。
+        // 和聊天框 “You have lost mesos (-N)”、背包金币少了的那笔对上（前后 20 秒），记到“坐车坐船”（2026-11-30 以前 rode() 没人调用，一直是 0）
+        mapCollect.onMove = { [weak self] a, b in
+            guard let self else { return }
+            let p = self.walkData()
+            guard p.jumped(from: a, to: b) else { return }
+            let talk = Date().timeIntervalSince(self.expMonitor.npcAt)
+            let names = "\(p.maps[a]?.name ?? a) → \(p.maps[b]?.name ?? b)"
+            if talk < 90 { trace("meso: 换到不相邻的图 \(names)，\(Int(talk)) 秒前和 NPC 说过话，当坐车"); self.expMonitor.rode() }
+            else { trace("meso: 换到不相邻的图 \(names)，没和 NPC 说话（回城卷、死了回城），不算坐车") }
+        }
         mapCollect.knownStreets = { [weak self] in guard let self else { return [] }; return Set(self.walkData().maps.values.map { MapCollector.streetKey($0.street) }) }
         mapCollect.onNotice = { [weak self] n in self?.nav.setNotice(n) }
         nav.seenMobs = { [weak self] in
@@ -315,7 +326,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         set { UserDefaults.standard.set(newValue, forKey: "mapCollect") }
     }
     @objc private func toggleCollect() { collectEnabled.toggle(); rebuildMenu() }
-    private var collectWindow: NSWindow?
     private var potionWindow: NSWindow?
     private var cloudWindow: NSWindow?
     @objc private func showCloud() {
@@ -456,20 +466,6 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         packWindow?.makeKeyAndOrderFront(nil)
-    }
-    /// 双击 .mogu 文件
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for u in urls where u.isFileURL && u.pathExtension.lowercased() == "mogu" { packStore.open(u); showPacks() }
-    }
-    @objc private func showCollect() {
-        if collectWindow == nil {
-            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 480, height: 560), styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            w.title = "走过的地图"; w.isReleasedWhenClosed = false; w.center()
-            w.contentView = NSHostingView(rootView: MapCollectView(model: mapCollect))
-            collectWindow = w
-        }
-        NSApp.activate(ignoringOtherApps: true)
-        collectWindow?.makeKeyAndOrderFront(nil)
     }
     /// 任务导航（侧边面板）
     private let nav = NavModel()
@@ -634,8 +630,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         m.addItem(item("导航条恢复默认位置", #selector(resetArrow)))
         m.addItem(switchItem("自动记走过的地图（只存本机）", on: collectEnabled, action: #selector(toggleCollect)))
         m.addItem(.separator())
-        m.addItem(item("查路线、查掉落（走过、捡过的）…", #selector(showPacks)))
-        m.addItem(item("走过的地图…", #selector(showCollect)))
+        m.addItem(item("查路线、查掉落…", #selector(showPacks)))
 
         // ── 统计
         m = statMenu

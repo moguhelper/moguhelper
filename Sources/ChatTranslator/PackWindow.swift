@@ -1,4 +1,5 @@
-// 我的资料：查走过的图怎么走、东西在哪捡到过；导出、导入 .mogu
+// 查路线、查掉落：数据包（随程序附带的地图连接）+ 自己捡到过的东西
+// 导入、导出 .mogu（经验分享）2026-11-30 用户定删掉：地图全用数据包，自己记的地图不用了，分享的文件里只剩掉落
 import AppKit
 import SwiftUI
 import TranslatorCore
@@ -7,58 +8,13 @@ import TranslatorCore
 final class PackStore: ObservableObject {
     struct Item: Identifiable { var id: String, pack: MoguPack }
     @Published private(set) var packs: [Item] = []
-    private let dir = dataDir.appendingPathComponent("导入")
-    /// 随程序附带的攻略整理（地图连接），删不掉；和它一样的导入文件不重复算
     static let bundledId = "攻略整理（随程序附带）"
     init() {
         if let u = Bundle.main.url(forResource: "GuideMaps", withExtension: "mogu"), let d = try? Data(contentsOf: u), let p = try? MoguPack.read(d) {
             packs.append(Item(id: Self.bundledId, pack: p))
             trace("pack: 随程序附带的地图连接 \(p.maps.count) 张图")
-        }
-        for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where f.pathExtension == "mogu" {
-            if let d = try? Data(contentsOf: f), let p = try? MoguPack.read(d), !packs.contains(where: { $0.pack == p }) { packs.append(Item(id: f.deletingPathExtension().lastPathComponent, pack: p)) }
-        }
-        packs.sort { ($0.id == Self.bundledId ? 0 : 1, $0.id) < ($1.id == Self.bundledId ? 0 : 1, $1.id) }
+        } else { trace("pack: 没找到随程序附带的地图连接 GuideMaps.mogu") }
     }
-    func remove(_ id: String) {
-        guard id != Self.bundledId else { return }; try? FileManager.default.removeItem(at: dir.appendingPathComponent(id + ".mogu")); packs.removeAll { $0.id == id } }
-
-    /// 先看清里面有什么，确认了才存
-    func open(_ url: URL) {
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil
-        do {
-            guard (size ?? 0) <= MoguPack.maxBytes else { throw MoguPack.Failure.tooBig }
-            guard let d = try? Data(contentsOf: url) else { throw MoguPack.Failure.notPack }
-            let p = try MoguPack.read(d)
-            let a = NSAlert()
-            a.messageText = "导入这份资料？"
-            a.informativeText = "\(p.maps.count) 张图、\(p.maps.values.reduce(0) { $0 + $1.exits.count }) 个门、\(Set(p.drops.values.flatMap(\.keys)).count) 种东西的捡到记录\(p.day.isEmpty ? "" : "（\(p.day) 导出）")。\n是别的玩家记的，可能不准。不会改动你自己的记录，随时可以删掉。"
-            a.addButton(withTitle: "导入"); a.addButton(withTitle: "取消")
-            NSApp.activate(ignoringOtherApps: true)
-            guard a.runModal() == .alertFirstButtonReturn else { return }
-            if packs.contains(where: { $0.pack == p }) { return say("这份已经导入过了。") }
-            let f = DateFormatter(); f.dateFormat = "yyyyMMdd-HHmmss"
-            var id = f.string(from: Date()), i = 2
-            while packs.contains(where: { $0.id == id }) { id = f.string(from: Date()) + "-\(i)"; i += 1 }
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try p.data().write(to: dir.appendingPathComponent(id + ".mogu"), options: .atomic)
-            packs.append(Item(id: id, pack: p))
-        } catch let e as MoguPack.Failure { say(e.text) } catch { say("没存成：\(error.localizedDescription)") }
-    }
-    func pick() {
-        let o = NSOpenPanel(); o.title = "选择 .mogu 资料"; o.allowsMultipleSelection = false
-        NSApp.activate(ignoringOtherApps: true)
-        if o.runModal() == .OK, let u = o.url { open(u) }
-    }
-    func export(_ p: MoguPack) {
-        guard !p.maps.isEmpty else { return say("还没有记录。开着“走图时自动记地图”走几张图再来。") }
-        let s = NSSavePanel(); s.nameFieldStringValue = "冒险岛地图-\(p.day).mogu"; s.title = "导出我的地图和捡到记录"
-        s.message = "只有地图、门和捡到过什么；没有角色名、等级、经验、金币、聊天和图片。"
-        NSApp.activate(ignoringOtherApps: true)
-        guard s.runModal() == .OK, let u = s.url else { return }
-        do { try p.data().write(to: u, options: .atomic); NSWorkspace.shared.activateFileViewerSelecting([u]) } catch { say("没存成：\(error.localizedDescription)") }
-    }
-    private func say(_ t: String) { let a = NSAlert(); a.messageText = t; NSApp.activate(ignoringOtherApps: true); a.runModal() }
 }
 
 struct PackView: View {
@@ -83,25 +39,8 @@ struct PackView: View {
             HStack {
                 Text("\(all.maps.count) 张图 · \(Set(all.drops.values.flatMap(\.keys)).count) 种东西").font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Button("导入…") { store.pick() }
-                Button("导出我的…") { store.export(mine) }
             }
-            Text("自己走过、捡到过的自动记在这里；也可以导入朋友导出的 .mogu。").font(.system(size: 11)).foregroundStyle(.secondary)
-            ForEach(store.packs) { p in
-                HStack {
-                    if p.id == PackStore.bundledId {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("攻略整理（随程序附带）：\(p.pack.maps.count) 张图的连接").font(.system(size: 11))
-                            Text("数据来自 OSMS Data Explorer（CC BY 4.0，@ohmi 整理），有改动。你自己走过、看到的优先。").font(.system(size: 10)).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    } else {
-                        Text("导入的资料：\(p.pack.maps.count) 张图\(p.pack.day.isEmpty ? "" : "（\(p.pack.day)）")").font(.system(size: 11))
-                        Spacer(); Button("删除") { store.remove(p.id) }.controlSize(.mini)
-                    }
-                }
-            }
-            Divider()
+            Text("地图和门来自 OSMS Data Explorer（CC BY 4.0，@ohmi 整理），有改动；东西在哪捡到过是你自己打怪时记的。").font(.system(size: 10)).foregroundStyle(.secondary)
             Divider()
             TextField("搜地图或东西（英文名）", text: $query)
             if let g = goal {

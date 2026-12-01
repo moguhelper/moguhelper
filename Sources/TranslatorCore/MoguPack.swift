@@ -17,19 +17,17 @@ public struct MoguPack: Codable, Sendable, Equatable {
     /// 地图 key → 怪物英文名 → 刷新点 [整张小地图里的 x, y]（知识包带的，OSMS Data Explorer）。旧版没有
     public var spawns: [String: [String: [[Double]]]]? = nil
 
-    public enum Failure: Error, Equatable { case tooBig, notPack, newer, empty
-        public var text: String {
-            switch self {
-            case .tooBig: return "文件太大，不像是 MoguHelper 的资料。"
-            case .notPack: return "打不开：不是 MoguHelper 的资料文件，或者文件坏了。"
-            case .newer: return "这份资料是新版 MoguHelper 做的，请先更新软件。"
-            case .empty: return "里面没有能用的地图或掉落记录。"
-            }
-        }
+    /// 两张图之间有门直接连着（任一方向）
+    public func adjacent(_ a: String, _ b: String) -> Bool {
+        (maps[a]?.exits.contains { $0.to == b } ?? false) || (maps[b]?.exits.contains { $0.to == a } ?? false)
     }
+    /// 换图是不是“跳过去的”（坐车、坐船、回城卷、NPC 送）：两张图资料里都有、又没有门连着。认花的图名（资料里没有）不算
+    public func jumped(from a: String, to b: String) -> Bool { a != b && maps[a] != nil && maps[b] != nil && !adjacent(a, b) }
+    /// 读数据包失败的原因（日志用）
+    public enum Failure: Error, Equatable { case tooBig, notPack, newer, empty }
     public static let maxBytes = 3_000_000
 
-    /// 从自己的记录导出：认残的图（没有一个走通的门，也没有别的图通到它、没捡到过东西）不放
+    /// 自己的记录（捡到的、见过的 NPC 和怪）拼成一份，和数据包合并用：认残的图（没有一个走通的门，也没有别的图通到它、没捡到过东西）不放
     public init(maps all: [String: WalkedMap], drops: [String: [String: Int]], npcs met: [String: [String: [Double]]] = [:], mobs seen: [String: [String: [Int]]] = [:], day: String) {
         self.day = day
         self.drops = drops.filter { !$0.value.isEmpty }
@@ -42,7 +40,6 @@ public struct MoguPack: Codable, Sendable, Equatable {
         maps = out
         self = cleaned()
     }
-    public func data() throws -> Data { let e = JSONEncoder(); e.outputFormatting = [.sortedKeys]; return try e.encode(self) }
     public static func read(_ d: Data) throws -> MoguPack {
         guard d.count <= maxBytes else { throw Failure.tooBig }
         struct Head: Decodable { var format: String, version: Int }

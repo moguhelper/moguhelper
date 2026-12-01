@@ -1,5 +1,5 @@
 {
- "_说明": "任务东西怎么弄到，自己的话写的；没核实的写明。没有游戏原文。只放开源资料（OSMS）里没有的：答题答案、组队任务每关怎么过、坐船坐车、特殊任务物品怎么弄、新手提示、自己玩时捡到的东西和谁掉、交任务时才知道的事（要付钱、几级能交、实际交给谁）。怪在哪、怎么走、隐藏门、怪的中文名都用资料里的，这里不再写",
+ "_说明": "任务东西怎么弄到，自己的话写的；没核实的写明。没有游戏原文。只放开源资料（OSMS）里没有的；物品哪里买、谁做、谁掉有的参考了 MeowDB（标“参考 MeowDB”，只取事实）：答题答案、组队任务每关怎么过、坐船坐车、特殊任务物品怎么弄、新手提示、自己玩时捡到的东西和谁掉、交任务时才知道的事（要付钱、几级能交、实际交给谁）。怪在哪、怎么走、隐藏门、怪的中文名都用资料里的，这里不再写",
  "items": {
   "Pink Anthurium": {
    "tip": "去 Ellinia 找 Shane，让他送你进忍耐之林（跳跳图），在里面采带小粉花的草，回 Sleepywood 交",
@@ -23,10 +23,16 @@
    "tip": "Kerning City 地铁站里的跳跳图 Construction Site B3"
   },
   "Rusty Screw": {
-   "tip": "打碎 Amherst 镇上的木箱"
+   "tip": "不是怪掉的：打碎 Amherst 镇上的木箱（参考 MeowDB）",
+   "maps": [
+    "Amherst"
+   ]
   },
   "Old Wooden Board": {
-   "tip": "打碎 Amherst 镇上的木箱"
+   "tip": "不是怪掉的：打碎 Amherst 镇上的木箱（参考 MeowDB）",
+   "maps": [
+    "Amherst"
+   ]
   },
   "Firewood": {
    "tip": "打 Axe Stump 掉",
@@ -163,7 +169,7 @@
    ]
   },
   "Plant Sample": {
-   "tip": "Ellinia 一带的森林里收集，具体谁掉没有核实"
+   "tip": "不是怪掉的：打碎 Ellinia 一带森林里的花（5 张图有，掉得少）（参考 MeowDB）"
   },
   "Sparkling Glass Marble": {
    "tip": "找 Henesys 的 Camila 拿",
@@ -282,22 +288,214 @@
    "npc": "Slade"
   },
   "Garnet": {
-   "tip": "宝石，要自己去弄到，具体来源没有核实"
+   "tip": "生活技能（宝石加工）用石榴石母矿炼（200 金币），或摆摊买（参考 MeowDB）"
   },
   "Star Rock": {
-   "tip": "先去问 Perion 地牢入口的 Mike；哪里有还没有核实",
-   "npc": "Mike"
+   "tip": "找 Ellinia 的 Arwen the Fairy 做（35 级以上）：9 种宝石各 1 个（石榴石、紫水晶、海蓝宝石、祖母绿、蛋白石、蓝宝石、黄晶、钻石、黑水晶），加 15,000 金币（参考 MeowDB）",
+   "npc": "Arwen the Fairy"
   },
   "Piece of Ice": {
-   "tip": "先去问 Perion 地牢入口的 Mike；哪里有还没有核实",
+   "tip": "能掉的 Dark Yeti 在 El Nath，现在还没开；目前只能摆摊买（参考 MeowDB）",
    "npc": "Mike"
   },
   "Flaming Feather": {
-   "tip": "先去问 Perion 地牢入口的 Mike；哪里有还没有核实",
+   "tip": "打 Red Drake 掉（参考 MeowDB）",
+   "mobs": [
+    "Red Drake"
+   ],
    "npc": "Mike"
   },
   "The Proof of a Hero": {
    "tip": "通过转职教官的考验后给"
+  },
+  "Alligator Skin Pouch": {
+   "tip": "打 Ligator 掉（参考 MeowDB）",
+   "mobs": [
+    "Ligator"
+   ]
+  },
+  "Ancient Scroll": {
+   "tip": "打 Dark Stone Golem 掉（参考 MeowDB）",
+   "mobs": [
+    "Dark Stone Golem"
+   ]
+  },
+  "Apple": {
+   "tip": "杂货店买，每个 20 金币；各城杂货店都有（参考 MeowDB）",
+   "shops": [
+    "Luna",
+    "Len the Fairy",
+    "Arturo",
+    "Dr. Faymus",
+    "Mina",
+    "Mr. Sweatbottom",
+    "Valen",
+    "Lucy"
+   ]
+  },
+  "Egg": {
+   "tip": "杂货店买，每个 30 金币；各城杂货店都有（参考 MeowDB）",
+   "shops": [
+    "Luna",
+    "Len the Fairy",
+    "Arturo",
+    "Dr. Faymus",
+    "Mina",
+    "Mr. Sweatbottom",
+    "Valen",
+    "Lucy"
+   ]
+  },
+  "Orange": {
+   "tip": "杂货店买，每个 50 金币；Jr. Necki 也会掉（参考 MeowDB）",
+   "shops": [
+    "Luna",
+    "Len the Fairy",
+    "Arturo",
+    "Dr. Faymus",
+    "Mina",
+    "Mr. Sweatbottom",
+    "Valen",
+    "Lucy"
+   ],
+   "mobs": [
+    "Jr. Necki"
+   ]
+  },
+  "Athena Pierce's Box": {
+   "tip": "任务说明说藏在 Golem's Temple 某处，具体哪张图没核实",
+   "maps": [
+    "Golem's Temple I",
+    "Golem's Temple II",
+    "Golem's Temple III",
+    "Golem's Temple IV"
+   ]
+  },
+  "Black Crystal": {
+   "tip": "生活技能（宝石加工）用黑水晶母矿炼，或摆摊买；Jr. Balrog 会掉（参考 MeowDB）",
+   "mobs": [
+    "Jr. Balrog"
+   ]
+  },
+  "Black Feather": {
+   "tip": "找 Ellinia 的 Arwen the Fairy 做（35 级以上）：火焰羽毛、月石、黑水晶各 1 个，加 30,000 金币（参考 MeowDB）",
+   "npc": "Arwen the Fairy"
+  },
+  "Blackbull's Deed to the Land": {
+   "tip": "打 Curse Eye 掉（参考 MeowDB）",
+   "mobs": [
+    "Curse Eye"
+   ]
+  },
+  "Blue Viola": {
+   "tip": "不是怪掉的：去 Sleepywood 找 Mysterious Statue 进忍耐之林深处（跳跳图）采（参考 MeowDB）",
+   "npc": "Mysterious Statue"
+  },
+  "White Viola": {
+   "tip": "不是怪掉的：去 Sleepywood 找 Mysterious Statue 进忍耐之林深处（跳跳图）采（参考 MeowDB）",
+   "npc": "Mysterious Statue"
+  },
+  "Bronze Ingot": {
+   "tip": "生活技能锻造：5 个青铜矿石炼 1 个（100 金币），或摆摊买（参考 MeowDB）"
+  },
+  "Iron Ingot": {
+   "tip": "生活技能锻造：5 个铁矿石炼 1 个（100 金币），或摆摊买（参考 MeowDB）"
+  },
+  "Silver Ingot": {
+   "tip": "生活技能锻造：5 个银矿石炼 1 个（400 金币），或摆摊买（参考 MeowDB）"
+  },
+  "Orihalcon Ingot": {
+   "tip": "生活技能锻造：5 个奥里哈康矿石炼 1 个（500 金币），或摆摊买（参考 MeowDB）"
+  },
+  "Diamond": {
+   "tip": "生活技能（宝石加工）用钻石母矿炼，或摆摊买（参考 MeowDB）"
+  },
+  "Screw": {
+   "tip": "生活技能（武器制作）用青铜锭、铁锭各 1 个做出 10 个，或摆摊买（参考 MeowDB）"
+  },
+  "Processed Wood": {
+   "tip": "生活技能（木工）用 10 根树枝做，或摆摊买（参考 MeowDB）"
+  },
+  "Charm of the Undead": {
+   "tip": "打 Zombie Mushroom 掉（参考 MeowDB）",
+   "mobs": [
+    "Zombie Mushroom"
+   ]
+  },
+  "Coconut": {
+   "tip": "不是怪掉的：在 Florina Beach 打碎地上的东西掉（参考 MeowDB）",
+   "maps": [
+    "Florina Beach"
+   ]
+  },
+  "Dragon Skin": {
+   "tip": "打 Copper Drake、Drake、Red Drake 掉（参考 MeowDB）",
+   "mobs": [
+    "Copper Drake",
+    "Drake",
+    "Red Drake"
+   ]
+  },
+  "Glowing Mushroom": {
+   "tip": "活动任务：在 The Tree Tunnel At the Forest Up North 那个怪洞口附近采",
+   "maps": [
+    "The Tree Tunnel At the Forest Up North"
+   ]
+  },
+  "Leaf": {
+   "tip": "打 Dark Stump、Stumpy 掉（参考 MeowDB）",
+   "mobs": [
+    "Dark Stump",
+    "Stumpy"
+   ]
+  },
+  "Mushroom Spore": {
+   "tip": "打 Shroom 掉（参考 MeowDB）",
+   "mobs": [
+    "Shroom"
+   ]
+  },
+  "Stiff Feather": {
+   "tip": "打 Ribbon Pig、Stirge、Wild Boar、Lupin 等掉（参考 MeowDB）",
+   "mobs": [
+    "Ribbon Pig",
+    "Stirge",
+    "Wild Boar",
+    "Lupin"
+   ]
+  },
+  "Very Dry Branch": {
+   "tip": "打 Dark Axe Stump、Dark Stump 掉（没核实全）（参考 MeowDB）",
+   "mobs": [
+    "Dark Axe Stump",
+    "Dark Stump"
+   ]
+  },
+  "Weighted Earrings": {
+   "tip": "Ellinia 武器店的 Serabi the Fairy 卖，9,000 金币；Wild Boar、Zombie Mushroom 也会掉（参考 MeowDB）",
+   "shops": [
+    "Serabi the Fairy"
+   ],
+   "mobs": [
+    "Wild Boar",
+    "Zombie Mushroom"
+   ]
+  },
+  "Witchgrass Leaf": {
+   "tip": "不是怪掉的：打碎沼泽里的魔女草采（参考 MeowDB）"
+  },
+  "Letter F": {
+   "tip": "活动物品（以前的测试活动），现在拿不到"
+  },
+  "Maple Leaf": {
+   "tip": "活动物品：活动期间打 10 级以上的怪掉（参考 MeowDB）"
+  },
+  "Reddened Maple Leaf": {
+   "tip": "活动物品：把淡枫叶在身上留 60 分钟就变成它（下线会消失）（参考 MeowDB）"
+  },
+  "Roger's Apple": {
+   "tip": "Roger 给的，找他要",
+   "npc": "Roger"
   }
  },
  "quests": {

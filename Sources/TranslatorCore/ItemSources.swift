@@ -2,7 +2,8 @@
 import Foundation
 
 /// 任务东西怎么弄到（QuestTips.json，自己写的，公开版也带）
-public struct QuestTip: Decodable, Sendable { public var tip: String, npc: String?, mobs: [String]? }
+/// 一样东西怎么弄到（自己的话写的事实）：npc 去找谁（做、换、送进跳跳图）；shops 哪几家店卖（带去最近的）；maps 在哪张图地上捡、打箱子
+public struct QuestTip: Decodable, Sendable { public var tip: String, npc: String?, mobs: [String]?; public var shops: [String]? = nil, maps: [String]? = nil }
 /// 组队任务一关的思路（自己的话）。pick：要试的组合（从 of 里挑 n 个）
 public struct StageGuide: Decodable, Sendable, Equatable {
     public struct Pick: Decodable, Sendable, Equatable { public var of: [String], n: Int, note: String? }
@@ -77,6 +78,8 @@ public enum QuestCards {
         return cs
     }()
     public static var count: Int { cards.count }
+    /// 全部任务标题（检查用）
+    public static var allTitles: [String] { cards.map(\.title) }
     /// 每张卡的交给谁（检查用）：标题、NPC、地方、是不是推的
     public static var turnIns: [(title: String, npc: String?, place: String?, sure: Bool)] { cards.map { ($0.title, $0.end?.npc, $0.end?.place, $0.end?.sure != false) } }
     /// 任务卡上所有发任务、交任务的 NPC（认任务正文里的人名用）
@@ -270,6 +273,8 @@ public enum QuestTips {
         return u.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(File.self, from: $0) }
     }()
     public static let all: [String: QuestTip] = file?.items ?? [:]
+    /// 这样东西的经验（带路、“还不知道在哪”时说怎么弄）
+    public static func tip(_ item: String) -> QuestTip? { file?.items[item] }
     /// 这个任务的要点（自己的话）
     public static func quest(_ id: Int) -> String? { file?.quests?[String(id)] }
     private static let keys = all.keys.sorted().map { ($0, Fuzzy.normalize($0)) }

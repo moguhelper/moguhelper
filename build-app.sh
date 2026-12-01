@@ -49,18 +49,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>4</string>
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSUIElement</key><true/>
-  <key>UTExportedTypeDeclarations</key><array><dict>
-    <key>UTTypeIdentifier</key><string>app.moguhelper.pack</string>
-    <key>UTTypeDescription</key><string>MoguHelper 资料</string>
-    <key>UTTypeConformsTo</key><array><string>public.data</string></array>
-    <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>mogu</string></array></dict>
-  </dict></array>
-  <key>CFBundleDocumentTypes</key><array><dict>
-    <key>CFBundleTypeName</key><string>MoguHelper 资料</string>
-    <key>CFBundleTypeRole</key><string>Viewer</string>
-    <key>LSHandlerRank</key><string>Owner</string>
-    <key>LSItemContentTypes</key><array><string>app.moguhelper.pack</string></array>
-  </dict></array>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST

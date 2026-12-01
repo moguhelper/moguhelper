@@ -52,9 +52,4 @@ public enum QuestFacts {
         return .unknown
     }
 
-    /// 日志用一行：交给谁（来源）、步骤知不知道、能不能交
-    public static func describe(text: String, items: [String], names: [String], progress: [String: [Int]]) -> String {
-        let t = turnIn(text: text, items: items, names: names)
-        return "交给 \(t.map { "\($0.label)〔\($0.src.rawValue)〕" } ?? "不知道")，步骤\(stepsKnown(text: text, items: items, progress: progress) ? "知道" : "不知道")，能交 \(ready(text: text, items: items, progress: progress).rawValue)"
-    }
 }

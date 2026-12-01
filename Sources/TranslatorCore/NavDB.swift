@@ -9,7 +9,6 @@ public struct NavTarget: Codable, Sendable, Equatable {
     public var notStarted = false
     /// 要打的怪（英文名）；guess = 从说明文字、物品名猜的
     public var mobs: [String] = []
-    public var mobGuess = false
     /// 已经接了（看到进度、追踪里有、或正文是接了以后的那段）
     public var accepted: Bool? = nil
     /// 屏幕上目标的中文、系统翻译的一句说明

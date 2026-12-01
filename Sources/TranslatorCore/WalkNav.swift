@@ -126,6 +126,19 @@ public enum WalkNav {
         if let k = huntMap(m, also: also, pack: pack, from: from), let mp = pack.maps[k] { return mobGoal(m, k, mp.name, pack) }
         if let k = s.maps.lazy.compactMap({ n in pack.maps.first { $0.value.name == n }?.key }).first, let mp = pack.maps[k] { return mobGoal(m, k, mp.name, pack) }
         if let p = pack.places(s.what).sorted(by: { ($0.n, $1.key) > ($1.n, $0.key) }).first, let mp = pack.maps[p.key] { return Goal(label: "捡 \(s.what)（\(mp.name)）", map: p.key) }
+        return tipGoal(s.what, pack: pack, from: from)
+    }
+
+    /// 不是打怪掉的：按经验带路（2026-11-30 穷举：经验里写了找 Shane，带路却从没用上）。
+    /// 找 NPC（做、换、送进跳跳图）→ 最近的一家卖的店 → 地上捡、打箱子的图
+    public static func tipGoal(_ item: String, pack: MoguPack, from: String?) -> Goal? {
+        guard let t = QuestTips.tip(item) else { return nil }
+        func hops(_ g: Goal) -> Int { guard let f = from else { return 0 }; return g.map == f ? 0 : pack.route(from: f, to: g.map)?.count ?? 99 }
+        func via(_ n: String, _ g: Goal) -> Goal { var x = g; x.label = "捡 \(item)（\(n) · \(pack.maps[g.map]?.name ?? "")）"; return x }
+        if let n = t.npc, let g = npcGoal(NpcFact(npc: n, src: .own), pack: pack, from: from) { return via(n, g) }
+        let shops = (t.shops ?? []).compactMap { n in npcGoal(NpcFact(npc: n, src: .own), pack: pack, from: from).map { (n, $0) } }
+        if let (n, g) = shops.min(by: { (hops($0.1), $0.0) < (hops($1.1), $1.0) }) { return via(n, g) }
+        if let mp = (t.maps ?? []).lazy.compactMap({ s in pack.maps.first { $0.value.name == s } }).first { return Goal(label: "捡 \(item)（\(mp.value.name)）", map: mp.key) }
         return nil
     }
 

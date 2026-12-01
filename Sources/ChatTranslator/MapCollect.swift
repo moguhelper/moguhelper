@@ -1,4 +1,4 @@
-// 地图采集：平时走图时自动记“哪个门通到哪张图”，存在本机；窗口里看哪些采好了、哪些还没采
+// 认图、定位：小地图标题、一行标题、NPC 名牌、见过的怪。地图和门只用数据包（自己走图记地图 2026-11-30 起整个删掉）
 import AppKit
 import SwiftUI
 import TranslatorCore
@@ -6,17 +6,18 @@ import TranslatorCore
 @MainActor
 final class MapCollectModel: ObservableObject {
     @Published private(set) var maps: [String: WalkedMap] = [:]
-    @Published private(set) var current: String?
+    @Published private(set) var current: String? { didSet { if let a = oldValue, let b = current, a != b { onMove?(a, b) } } }
+    /// 从一张图到了另一张（坐车记账用：跳到不相邻的图）
+    var onMove: ((String, String) -> Void)?
     private let collector: MapCollector
-    private let url: URL
+    private let dir: URL
     private var busy = false, rect: CGRect?, lastFind = Date.distantPast
     private var ocrPrint = 0, ocrTries = 0
 
     init() {
-        let dir = dataDir
+        dir = dataDir
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        url = dir.appendingPathComponent("mymaps.json")
-        // 不再读、写自己走图记下的地图（mymaps.json 留在硬盘上不删）：资料（OSMS）有全部地图和门，自己记的读花了反而带错路（用户 2026-11-30 定）
+        // 地图只用数据包：自己记的读花了反而带错路（用户 2026-11-30 定）；collector.maps 只是这次走过的图（认图用），不存
         collector = MapCollector(maps: [:]); maps = [:]
         met = (try? Data(contentsOf: metURL)).flatMap { try? JSONDecoder().decode(NpcBook.self, from: $0) } ?? NpcBook()
         mobs = (try? Data(contentsOf: mobsURL)).flatMap { try? JSONDecoder().decode(MobSeen.self, from: $0) } ?? MobSeen()
@@ -96,7 +97,7 @@ final class MapCollectModel: ObservableObject {
 
     // MARK: 每张图有哪些怪（没有怪物资料时）
     @Published private(set) var mobs = MobSeen()
-    private var mobsURL: URL { url.deletingLastPathComponent().appendingPathComponent("mymobs.json") }
+    private var mobsURL: URL { dir.appendingPathComponent("mymobs.json") }
     private var mobAt = Date.distantPast
     private func saveMobs() { if let d = try? JSONEncoder().encode(mobs) { try? d.write(to: mobsURL, options: .atomic) } }
     /// 任务追踪框里某个目标在这张图涨了 n：是怪就记“这张图打了 n 只”；是东西、知道谁掉的，就记“这张图有那种怪”
@@ -160,7 +161,7 @@ final class MapCollectModel: ObservableObject {
     // MARK: 没有地图资料时带路
     /// 路过时看到的 NPC
     @Published private(set) var met = NpcBook()
-    private var metURL: URL { url.deletingLastPathComponent().appendingPathComponent("mynpcnames.json") }
+    private var metURL: URL { dir.appendingPathComponent("mynpcnames.json") }
     /// 自己在小地图画面里的左右位置，小地图有多宽（点）
     private(set) var meFx: Double?, meAt = Date.distantPast
     /// 在整张小地图里的位置
@@ -336,31 +337,4 @@ struct HuntView: View {
         }.padding(12).frame(minWidth: 460, minHeight: 420)
     }
     private func rate(_ n: Int, _ m: HuntMap) -> Int { m.minutes > 0 ? n * 60 / m.minutes : 0 }
-}
-
-struct MapCollectView: View {
-    @ObservedObject var model: MapCollectModel
-    var body: some View {
-        let rows = model.maps.sorted { ($0.key == model.current ? 0 : 1, $0.value.street, $0.value.name) < ($1.key == model.current ? 0 : 1, $1.value.street, $1.value.name) }
-        VStack(alignment: .leading, spacing: 8) {
-            Text("走过 \(model.maps.count) 张图 · 见过 \(model.met.maps.values.reduce(0) { $0 + $1.count }) 个 NPC").font(.system(size: 13, weight: .semibold))
-            Text("带路只用随程序附带的地图资料（OSMS）。这里列的是这次运行认出来的图（不存盘）；路过的 NPC、见过的怪、捡到的东西照样记。小地图要展开。").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            List(rows, id: \.key) { k, m in
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Text(m.name).font(.system(size: 12, weight: k == model.current ? .bold : .regular))
-                        Text(k == model.current ? "现在在这里" : m.street).font(.system(size: 10)).foregroundStyle(.secondary)
-                        Spacer()
-                        Text("走过 \(m.exits.count) 个门").font(.system(size: 11)).monospacedDigit()
-                    }
-                    ForEach(Array(m.exits.enumerated()), id: \.offset) { _, e in
-                        Text("\(side(e.fx)) → \(model.maps[e.to]?.name ?? e.to)" + (e.door ? " ✓" : "（可能是坐车 / 回城 / NPC 传送）")).font(.system(size: 10))
-                            .foregroundStyle(e.door ? Color(nsColor: Maple.done) : .secondary).padding(.leading, 14)
-                    }
-                    if let n = model.met.maps[k], !n.isEmpty { Text("NPC：" + n.keys.sorted().joined(separator: "、")).font(.system(size: 10)).foregroundStyle(.secondary).padding(.leading, 14).fixedSize(horizontal: false, vertical: true) }
-                }
-            }
-        }.padding(12).frame(minWidth: 440, minHeight: 420)
-    }
-    private func side(_ f: Double) -> String { f < 0.15 ? "最左边" : f < 0.4 ? "左边" : f < 0.6 ? "中间" : f < 0.85 ? "右边" : "最右边" }
 }
